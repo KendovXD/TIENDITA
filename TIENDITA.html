@@ -1,0 +1,2553 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mi Tiendita — Sistema de Ventas e Inventario (Google Sheets)</title>
+  <!-- Google Identity Services (GIS) para OAuth 2.0 en navegador -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    :root {
+      --bg: #F6F7FB;
+      --surface: #FFFFFF;
+      --primary: #1E40AF;
+      --primary-light: #DBEAFE;
+      --green: #15803D;
+      --green-bg: #DCFCE7;
+      --green-border: #86EFAC;
+      --amber: #B45309;
+      --amber-bg: #FEF3C7;
+      --amber-border: #FCD34D;
+      --red: #B91C1C;
+      --red-bg: #FEE2E2;
+      --red-border: #FCA5A5;
+      --text: #111827;
+      --text-muted: #4B5563;
+      --border: #D1D5DB;
+      --shadow: 0 4px 14px rgba(17, 24, 39, 0.08);
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 18px;
+      line-height: 1.45;
+      padding-bottom: 92px;
+    }
+
+    header.topbar {
+      background: #14532D;
+      color: #FFFFFF;
+      padding: 14px 18px;
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .brand { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+    .brand-icon {
+      font-size: 28px;
+      background: rgba(255,255,255,0.18);
+      width: 44px; height: 44px;
+      border-radius: 12px;
+      display: grid; place-items: center;
+    }
+    .brand h1 { margin: 0; font-size: 22px; font-weight: 800; }
+    .brand small { display: block; font-size: 13px; opacity: 0.92; }
+
+    .conn-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .status-pill {
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255,255,255,0.16);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.3);
+    }
+    .status-pill.ok { background: #166534; border-color: #86EFAC; }
+    .status-pill.warn { background: #92400E; border-color: #FBBF24; }
+
+    .btn-top {
+      background: #FFFFFF;
+      color: #14532D;
+      border: none;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 44px;
+    }
+    .btn-top.secondary {
+      background: rgba(255,255,255,0.18);
+      color: #FFFFFF;
+      border: 1px solid rgba(255,255,255,0.35);
+    }
+
+    main.container { max-width: 960px; margin: 0 auto; padding: 18px 14px 32px; }
+
+    .alert-box {
+      padding: 16px 18px;
+      border-radius: var(--radius);
+      margin-bottom: 16px;
+      border: 2px solid;
+      font-size: 17px;
+    }
+    .alert-info { background: #EFF6FF; border-color: #93C5FD; color: #1E3A8A; }
+    .alert-warn { background: var(--amber-bg); border-color: var(--amber-border); color: #78350F; }
+    .alert-err  { background: var(--red-bg); border-color: var(--red-border); color: #7F1D1D; }
+    .alert-ok   { background: var(--green-bg); border-color: var(--green-border); color: #14532D; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    @media (min-width: 720px) {
+      .kpi-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      border: 2px solid #E5E7EB;
+    }
+    .kpi-card .kpi-label { font-size: 15px; font-weight: 700; color: var(--text-muted); margin-bottom: 6px; }
+    .kpi-card .kpi-val { font-size: 26px; font-weight: 900; color: var(--text); }
+    .kpi-card.kpi-green { border-color: var(--green-border); background: #F0FDF4; }
+    .kpi-card.kpi-green .kpi-val { color: var(--green); }
+    .kpi-card.kpi-blue { border-color: #93C5FD; background: #EFF6FF; }
+    .kpi-card.kpi-blue .kpi-val { color: var(--primary); }
+    .kpi-card.kpi-amber { border-color: var(--amber-border); background: #FFFBEB; }
+    .kpi-card.kpi-amber .kpi-val { color: var(--amber); }
+    .kpi-card.kpi-red { border-color: var(--red-border); background: #FEF2F2; }
+    .kpi-card.kpi-red .kpi-val { color: var(--red); }
+
+    .menu-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+    @media (min-width: 720px) {
+      .menu-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+
+    .menu-btn {
+      background: var(--surface);
+      border: 3px solid #E5E7EB;
+      border-radius: 22px;
+      padding: 22px 14px;
+      text-align: center;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      transition: transform 0.12s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 145px;
+    }
+    .menu-btn:active { transform: scale(0.97); }
+    .menu-btn .m-icon { font-size: 42px; line-height: 1; }
+    .menu-btn .m-title { font-size: 20px; font-weight: 900; color: var(--text); }
+    .menu-btn .m-sub { font-size: 14px; color: var(--text-muted); font-weight: 600; }
+
+    .menu-btn.m-vender { border-color: #86EFAC; background: #F0FDF4; }
+    .menu-btn.m-vender .m-title { color: #14532D; }
+    .menu-btn.m-mercancia { border-color: #93C5FD; background: #EFF6FF; }
+    .menu-btn.m-mercancia .m-title { color: #1E3A8A; }
+    .menu-btn.m-productos { border-color: #C4B5FD; background: #F5F3FF; }
+    .menu-btn.m-productos .m-title { color: #4C1D95; }
+    .menu-btn.m-fiado { border-color: #FCD34D; background: #FFFBEB; }
+    .menu-btn.m-fiado .m-title { color: #78350F; }
+    .menu-btn.m-dinero { border-color: #5EEAD4; background: #F0FDFA; }
+    .menu-btn.m-dinero .m-title { color: #115E59; }
+    .menu-btn.m-resumen { border-color: #FDA4AF; background: #FFF1F2; }
+    .menu-btn.m-resumen .m-title { color: #881337; }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .btn-back {
+      background: #E5E7EB;
+      color: #111827;
+      border: none;
+      border-radius: 14px;
+      padding: 12px 18px;
+      font-size: 18px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 50px;
+    }
+
+    .section-title { margin: 0; font-size: 25px; font-weight: 900; }
+
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+      border: 2px solid #E5E7EB;
+      margin-bottom: 16px;
+    }
+    .card h3 { margin: 0 0 12px 0; font-size: 20px; font-weight: 800; }
+
+    label.field-label {
+      display: block;
+      font-size: 17px;
+      font-weight: 800;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+
+    input[type="text"],
+    input[type="number"],
+    input[type="tel"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 14px 16px;
+      font-size: 19px;
+      border: 2px solid #9CA3AF;
+      border-radius: 14px;
+      background: #FFFFFF;
+      color: var(--text);
+      margin-bottom: 14px;
+      font-family: inherit;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 4px rgba(30, 64, 175, 0.15);
+    }
+
+    .row-2 { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    @media (min-width: 600px) { .row-2 { grid-template-columns: 1fr 1fr; } }
+
+    .btn {
+      width: 100%;
+      padding: 16px 20px;
+      font-size: 20px;
+      font-weight: 900;
+      border: none;
+      border-radius: 16px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-height: 58px;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #FFFFFF; }
+    .btn-green { background: var(--green); color: #FFFFFF; }
+    .btn-amber { background: #D97706; color: #FFFFFF; }
+    .btn-red { background: var(--red); color: #FFFFFF; }
+    .btn-outline { background: #FFFFFF; color: var(--text); border: 2px solid #9CA3AF; }
+    .btn-sm { width: auto; padding: 10px 14px; font-size: 16px; min-height: 44px; border-radius: 12px; }
+
+    .subtabs { display: flex; gap: 8px; margin-bottom: 16px; overflow-x: auto; padding-bottom: 4px; }
+    .subtab-btn {
+      flex: 1;
+      min-width: 130px;
+      padding: 13px 14px;
+      font-size: 17px;
+      font-weight: 800;
+      border-radius: 14px;
+      border: 2px solid #D1D5DB;
+      background: #FFFFFF;
+      color: var(--text-muted);
+      cursor: pointer;
+      text-align: center;
+    }
+    .subtab-btn.active { background: var(--primary); color: #FFFFFF; border-color: var(--primary); }
+
+    .prod-item {
+      background: #FFFFFF;
+      border: 2px solid #E5E7EB;
+      border-radius: 16px;
+      padding: 14px 16px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .prod-info { flex: 1; min-width: 200px; }
+    .prod-name { font-size: 19px; font-weight: 900; margin-bottom: 4px; }
+    .prod-meta { font-size: 15px; color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 800;
+    }
+    .badge-green { background: var(--green-bg); color: #14532D; border: 1px solid var(--green-border); }
+    .badge-amber { background: var(--amber-bg); color: #78350F; border: 1px solid var(--amber-border); }
+    .badge-red { background: var(--red-bg); color: #7F1D1D; border: 1px solid var(--red-border); }
+    .badge-gray { background: #F3F4F6; color: #374151; border: 1px solid #D1D5DB; }
+
+    .cart-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 0;
+      border-bottom: 2px dashed #E5E7EB;
+      flex-wrap: wrap;
+    }
+    .qty-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #F3F4F6;
+      padding: 4px;
+      border-radius: 12px;
+    }
+    .qty-btn {
+      width: 42px; height: 42px;
+      border-radius: 10px;
+      border: none;
+      background: #FFFFFF;
+      font-size: 22px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+    }
+    .qty-num { font-size: 20px; font-weight: 900; min-width: 30px; text-align: center; }
+
+    .pay-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+    .pay-opt {
+      border: 3px solid #D1D5DB;
+      background: #FFFFFF;
+      border-radius: 16px;
+      padding: 14px 8px;
+      text-align: center;
+      font-size: 17px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .pay-opt.selected { border-color: var(--primary); background: var(--primary-light); color: var(--primary); }
+
+    nav.bottom-nav {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: #FFFFFF;
+      border-top: 2px solid #E5E7EB;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      z-index: 40;
+      box-shadow: 0 -2px 10px rgba(0,0,0,0.06);
+    }
+    .bnav-btn {
+      border: none;
+      background: none;
+      padding: 10px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .bnav-btn.active { color: var(--green); background: #F0FDF4; }
+    .bnav-btn span.ico { font-size: 22px; }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(17, 24, 39, 0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 60;
+      overflow-y: auto;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      background: #FFFFFF;
+      border-radius: 22px;
+      max-width: 650px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 22px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.25);
+    }
+
+    .loading-bar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 5px;
+      background: #FBBF24;
+      z-index: 100;
+      display: none;
+      animation: pulseBar 1s infinite alternate;
+    }
+    @keyframes pulseBar { from { opacity: 0.4; } to { opacity: 1; } }
+
+    .hidden { display: none !important; }
+    .code-box {
+      background: #F3F4F6;
+      border: 1px solid #D1D5DB;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-family: monospace;
+      font-size: 14px;
+      word-break: break-all;
+      margin: 6px 0 10px;
+    }
+    .step-badge {
+      display: inline-block;
+      background: var(--green);
+      color: #fff;
+      font-weight: 900;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 14px;
+      margin-right: 6px;
+    }
+  </style>
+</head>
+<body>
+
+<div id="loadingBar" class="loading-bar"></div>
+
+<!-- ENCABEZADO SUPERIOR -->
+<header class="topbar">
+  <div class="brand" onclick="goScreen('home')">
+    <div class="brand-icon">💄</div>
+    <div>
+      <h1>Mi Tiendita</h1>
+      <small id="fileSubtitle">Sin Google Sheet vinculado</small>
+    </div>
+  </div>
+  <div class="conn-controls">
+    <span id="connStatus" class="status-pill warn">⚪ Desconectado</span>
+    <button class="btn-top secondary" onclick="syncAllData(true)" title="Actualizar datos desde Google Sheets">🔄 Actualizar</button>
+    <button class="btn-top" onclick="openSetupModal()">⚙️ Conectar</button>
+  </div>
+</header>
+
+<main class="container">
+  <div id="globalToast" class="alert-box hidden"></div>
+
+  <!-- ========================================================= -->
+  <!-- PANTALLA 0: INICIO                                        -->
+  <!-- ========================================================= -->
+  <section id="screen-home">
+    <div id="welcomeBanner" class="alert-box alert-info">
+      <strong>👋 ¡Bienvenida a Mi Tiendita (Google Sheets)!</strong><br/>
+      Para conectar tu hoja de cálculo de Google Drive, toca el botón blanco <strong>⚙️ Conectar</strong> arriba a la derecha.
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi-card kpi-green">
+        <div class="kpi-label">💵 Ventas de hoy</div>
+        <div class="kpi-val" id="kpiVentasHoy">$0</div>
+      </div>
+      <div class="kpi-card kpi-blue">
+        <div class="kpi-label">👛 Dinero en caja</div>
+        <div class="kpi-val" id="kpiCaja">$0</div>
+      </div>
+      <div class="kpi-card kpi-amber" onclick="goScreen('productos')" style="cursor:pointer;">
+        <div class="kpi-label">⚠️ Pocas existencias</div>
+        <div class="kpi-val" id="kpiPocas">0</div>
+      </div>
+      <div class="kpi-card kpi-red" onclick="goScreen('fiado')" style="cursor:pointer;">
+        <div class="kpi-label">📒 Adeudos fiados</div>
+        <div class="kpi-val" id="kpiFiados">$0</div>
+      </div>
+    </div>
+
+    <div class="menu-grid">
+      <button class="menu-btn m-vender" onclick="goScreen('vender')">
+        <span class="m-icon">🛒</span>
+        <span class="m-title">1. VENDER</span>
+        <span class="m-sub">Cobrar productos</span>
+      </button>
+
+      <button class="menu-btn m-mercancia" onclick="goScreen('mercancia')">
+        <span class="m-icon">📦</span>
+        <span class="m-title">2. AGREGAR MERCANCÍA</span>
+        <span class="m-sub">Surtir o crear nuevo</span>
+      </button>
+
+      <button class="menu-btn m-productos" onclick="goScreen('productos')">
+        <span class="m-icon">💄</span>
+        <span class="m-title">3. PRODUCTOS</span>
+        <span class="m-sub">Precios y existencias</span>
+      </button>
+
+      <button class="menu-btn m-fiado" onclick="goScreen('fiado')">
+        <span class="m-icon">📒</span>
+        <span class="m-title">4. FIADO</span>
+        <span class="m-sub">Clientes y abonos</span>
+      </button>
+
+      <button class="menu-btn m-dinero" onclick="goScreen('dinero')">
+        <span class="m-icon">💰</span>
+        <span class="m-title">5. DINERO</span>
+        <span class="m-sub">Caja, ingresos y gastos</span>
+      </button>
+
+      <button class="menu-btn m-resumen" onclick="goScreen('resumen')">
+        <span class="m-icon">📊</span>
+        <span class="m-title">6. RESUMEN</span>
+        <span class="m-sub">Cuentas y reportes</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- PANTALLA 1: VENDER                                        -->
+  <!-- ========================================================= -->
+  <section id="screen-vender" class="hidden">
+    <div class="section-head">
+      <button class="btn-back" onclick="goScreen('home')">⬅️ Inicio</button>
+      <h2 class="section-title">🛒 Registrar Venta</h2>
+    </div>
+
+    <div class="card">
+      <label class="field-label" for="posSearch">🔍 Paso 1: Busca el producto por nombre</label>
+      <input type="text" id="posSearch" placeholder="Escribe aquí (ej. Rímel, Labial, Esponja)..." oninput="renderPosSearch()" />
+      <div id="posSearchResults"></div>
+    </div>
+
+    <div class="card">
+      <h3>🛍️ Productos en esta venta (<span id="cartCount">0</span>)</h3>
+      <div id="cartList">
+        <p style="color:var(--text-muted); margin:8px 0;">Aún no has agregado productos. Búscalos arriba y toca <strong>+ Agregar</strong>.</p>
+      </div>
+
+      <div style="background:#F0FDF4; border:2px solid #86EFAC; border-radius:14px; padding:14px; margin-top:14px; display:flex; justify-content:space-between; align-items:center;">
+        <span style="font-size:20px; font-weight:800; color:#14532D;">TOTAL A COBRAR:</span>
+        <span style="font-size:30px; font-weight:900; color:#15803D;" id="cartTotal">$0.00</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <label class="field-label">💳 Paso 2: ¿Cómo paga el cliente?</label>
+      <div class="pay-options">
+        <div class="pay-opt selected" id="payOpt-Efectivo" onclick="selectPayType('Efectivo')">💵<br/>Efectivo</div>
+        <div class="pay-opt" id="payOpt-Transferencia" onclick="selectPayType('Transferencia')">📱<br/>Transferencia</div>
+        <div class="pay-opt" id="payOpt-Fiado" onclick="selectPayType('Fiado')">📒<br/>Fiado</div>
+      </div>
+
+      <div id="fiadoSaleBox" class="hidden" style="background:#FFFBEB; border:2px solid #FCD34D; border-radius:14px; padding:14px; margin-bottom:14px;">
+        <label class="field-label" for="saleClientSelect">👤 Selecciona el cliente:</label>
+        <select id="saleClientSelect"></select>
+        <button type="button" class="btn btn-outline btn-sm" style="margin-bottom:12px;" onclick="quickNewClientInSale()">➕ Registrar cliente nuevo aquí</button>
+
+        <label class="field-label" for="saleInitialPay">💵 ¿Deja algún pago inicial hoy? ($)</label>
+        <input type="number" id="saleInitialPay" min="0" step="0.01" value="0" placeholder="0" />
+      </div>
+
+      <label class="field-label" for="saleNotes">📝 Nota opcional (si deseas)</label>
+      <input type="text" id="saleNotes" placeholder="Ej. Entrega en la tarde..." />
+
+      <button class="btn btn-green" id="btnConfirmSale" onclick="confirmSale()">
+        ✅ CONFIRMAR Y GUARDAR VENTA
+      </button>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- PANTALLA 2: AGREGAR MERCANCÍA                             -->
+  <!-- ========================================================= -->
+  <section id="screen-mercancia" class="hidden">
+    <div class="section-head">
+      <button class="btn-back" onclick="goScreen('home')">⬅️ Inicio</button>
+      <h2 class="section-title">📦 Agregar Mercancía</h2>
+    </div>
+
+    <div class="subtabs">
+      <button class="subtab-btn active" id="tabBtn-surtir" onclick="switchMercanciaTab('surtir')">➕ Surtir existente</button>
+      <button class="subtab-btn" id="tabBtn-nuevo" onclick="switchMercanciaTab('nuevo')">✨ Producto nuevo</button>
+      <button class="subtab-btn" id="tabBtn-libreta" onclick="switchMercanciaTab('libreta')">📋 Libreta inicial</button>
+    </div>
+
+    <div id="mercancia-surtir" class="card">
+      <h3>➕ Agregar piezas a un producto que ya existe</h3>
+      <label class="field-label" for="restockSearch">🔍 Busca el producto:</label>
+      <input type="text" id="restockSearch" placeholder="Escribe el nombre del producto..." oninput="filterRestockSelect()" />
+
+      <label class="field-label" for="restockProductSelect">Producto seleccionado:</label>
+      <select id="restockProductSelect"></select>
+
+      <label class="field-label" for="restockQty">🔢 ¿Cuántas piezas llegaron?</label>
+      <input type="number" id="restockQty" min="1" step="1" placeholder="Ej. 10" />
+
+      <label class="field-label" for="restockType">Tipo de movimiento:</label>
+      <select id="restockType">
+        <option value="Entrada">Entrada de mercancía (Compra / Surtido)</option>
+        <option value="Ajuste positivo">Ajuste positivo (Conteo físico)</option>
+        <option value="Mermas">Merma / Producto dañado (Resta inventario)</option>
+        <option value="Consumo personal">Uso personal (Resta inventario)</option>
+      </select>
+
+      <label class="field-label" for="restockNotes">📝 Motivo o nota (opcional):</label>
+      <input type="text" id="restockNotes" placeholder="Ej. Surtido del martes..." />
+
+      <button class="btn btn-primary" onclick="saveStockMovement()">💾 GUARDAR MOVIMIENTO EN GOOGLE SHEETS</button>
+    </div>
+
+    <div id="mercancia-nuevo" class="card hidden">
+      <h3>✨ Registrar producto completamente nuevo</h3>
+      <label class="field-label" for="newProdName">Nombre del producto *</label>
+      <input type="text" id="newProdName" placeholder="Ej. Rímel Prosa Negro" />
+
+      <label class="field-label" for="newProdCat">Categoría</label>
+      <select id="newProdCat">
+        <option value="Maquillaje">Maquillaje</option>
+        <option value="Cuidado Facial">Cuidado Facial</option>
+        <option value="Cuidado Corporal">Cuidado Corporal</option>
+        <option value="Cabello">Cabello</option>
+        <option value="Uñas">Uñas</option>
+        <option value="Accesorios">Accesorios</option>
+        <option value="Otros">Otros</option>
+      </select>
+
+      <div class="row-2">
+        <div>
+          <label class="field-label" for="newProdCost">Costo de compra ($) *</label>
+          <input type="number" id="newProdCost" min="0" step="0.01" placeholder="Ej. 35" />
+        </div>
+        <div>
+          <label class="field-label" for="newProdPrice">Precio de venta ($) *</label>
+          <input type="number" id="newProdPrice" min="0" step="0.01" placeholder="Ej. 60" />
+        </div>
+      </div>
+
+      <div class="row-2">
+        <div>
+          <label class="field-label" for="newProdStock">Existencia inicial (piezas) *</label>
+          <input type="number" id="newProdStock" min="0" step="1" placeholder="Ej. 6" />
+        </div>
+        <div>
+          <label class="field-label" for="newProdMin">Avisar cuando queden pocas:</label>
+          <input type="number" id="newProdMin" min="0" step="1" value="2" />
+        </div>
+      </div>
+
+      <label class="field-label" for="newProdNotes">Notas opcionales</label>
+      <input type="text" id="newProdNotes" placeholder="Ej. Tono natural, marca..." />
+
+      <button class="btn btn-green" onclick="createNewProduct()">✅ REGISTRAR PRODUCTO EN GOOGLE SHEETS</button>
+    </div>
+
+    <div id="mercancia-libreta" class="card hidden">
+      <h3>📋 Productos de la libreta por confirmar</h3>
+      <p style="font-size:16px; color:var(--text-muted);">
+        Renglones de la pestaña <strong>CargaInicialPorConfirmar</strong> pendientes de revisión.
+      </p>
+      <div id="libretaList"></div>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- PANTALLA 3: PRODUCTOS                                     -->
+  <!-- ========================================================= -->
+  <section id="screen-productos" class="hidden">
+    <div class="section-head">
+      <button class="btn-back" onclick="goScreen('home')">⬅️ Inicio</button>
+      <h2 class="section-title">💄 Mis Productos</h2>
+    </div>
+
+    <div class="card">
+      <label class="field-label" for="prodFilterInput">🔍 Buscar producto:</label>
+      <input type="text" id="prodFilterInput" placeholder="Escribe el nombre..." oninput="renderProductsList()" />
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn btn-outline btn-sm" onclick="setProdFilter('ALL')">Todos (<span id="cntAll">0</span>)</button>
+        <button class="btn btn-outline btn-sm" style="border-color:#FCD34D; background:#FFFBEB;" onclick="setProdFilter('LOW')">⚠️ Pocas (<span id="cntLow">0</span>)</button>
+        <button class="btn btn-outline btn-sm" style="border-color:#FCA5A5; background:#FEF2F2;" onclick="setProdFilter('OUT')">🔴 Agotados (<span id="cntOut">0</span>)</button>
+      </div>
+    </div>
+
+    <div id="productsListContainer"></div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- PANTALLA 4: FIADO                                         -->
+  <!-- ========================================================= -->
+  <section id="screen-fiado" class="hidden">
+    <div class="section-head">
+      <button class="btn-back" onclick="goScreen('home')">⬅️ Inicio</button>
+      <h2 class="section-title">📒 Clientes y Fiados</h2>
+    </div>
+
+    <div class="subtabs">
+      <button class="subtab-btn active" id="tabFiado-deudas" onclick="switchFiadoTab('deudas')">💰 Quién me debe</button>
+      <button class="subtab-btn" id="tabFiado-nuevo" onclick="switchFiadoTab('nuevo')">➕ Nuevo cliente</button>
+    </div>
+
+    <div id="fiado-deudas">
+      <div class="card" style="background:#FFFBEB; border-color:#FCD34D;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-weight:800; font-size:18px;">Total por cobrar:</span>
+          <span style="font-weight:900; font-size:26px; color:#B45309;" id="fiadoTotalBanner">$0.00</span>
+        </div>
+      </div>
+      <div id="fiadoClientsList"></div>
+    </div>
+
+    <div id="fiado-nuevo" class="card hidden">
+      <h3>➕ Registrar cliente nuevo</h3>
+      <label class="field-label" for="cliName">Nombre completo *</label>
+      <input type="text" id="cliName" placeholder="Ej. Sra. Lupita Hernández" />
+
+      <label class="field-label" for="cliPhone">Teléfono (opcional)</label>
+      <input type="tel" id="cliPhone" placeholder="Ej. 477 123 4567" />
+
+      <label class="field-label" for="cliNotes">Notas (opcional)</label>
+      <input type="text" id="cliNotes" placeholder="Ej. Vecina de la esquina" />
+
+      <button class="btn btn-primary" onclick="saveNewClient()">💾 GUARDAR CLIENTE EN GOOGLE SHEETS</button>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- PANTALLA 5: DINERO                                        -->
+  <!-- ========================================================= -->
+  <section id="screen-dinero" class="hidden">
+    <div class="section-head">
+      <button class="btn-back" onclick="goScreen('home')">⬅️ Inicio</button>
+      <h2 class="section-title">💰 Dinero y Caja</h2>
+    </div>
+
+    <div class="kpi-grid" style="grid-template-columns: repeat(3, 1fr);">
+      <div class="kpi-card kpi-blue">
+        <div class="kpi-label">👛 En caja</div>
+        <div class="kpi-val" id="dineroCajaVal" style="font-size:22px;">$0</div>
+      </div>
+      <div class="kpi-card kpi-green">
+        <div class="kpi-label">⬆️ Entradas</div>
+        <div class="kpi-val" id="dineroEntradasVal" style="font-size:22px;">$0</div>
+      </div>
+      <div class="kpi-card kpi-red">
+        <div class="kpi-label">⬇️ Salidas/Gastos</div>
+        <div class="kpi-val" id="dineroSalidasVal" style="font-size:22px;">$0</div>
+      </div>
+    </div>
+
+    <div class="subtabs">
+      <button class="subtab-btn active" id="tabDinero-gasto" onclick="switchDineroTab('gasto')">➖ Registrar Gasto</button>
+      <button class="subtab-btn" id="tabDinero-mov" onclick="switchDineroTab('mov')">🔄 Entrada/Salida Caja</button>
+      <button class="subtab-btn" id="tabDinero-hist" onclick="switchDineroTab('hist')">📜 Movimientos</button>
+    </div>
+
+    <div id="dinero-gasto" class="card">
+      <h3>➖ Registrar un gasto de la tienda</h3>
+      <label class="field-label" for="gastoConcepto">¿En qué se gastó? *</label>
+      <input type="text" id="gastoConcepto" placeholder="Ej. Bolsas de regalo, pasajes, surtido..." />
+
+      <label class="field-label" for="gastoCategoria">Categoría</label>
+      <select id="gastoCategoria">
+        <option value="Surtido Mercancía">Surtido Mercancía</option>
+        <option value="Bolsas y Empaque">Bolsas y Empaque</option>
+        <option value="Transporte">Transporte</option>
+        <option value="Servicios">Servicios (Luz, Internet, Celular)</option>
+        <option value="Otros Gastos">Otros Gastos</option>
+      </select>
+
+      <div class="row-2">
+        <div>
+          <label class="field-label" for="gastoImporte">Monto ($) *</label>
+          <input type="number" id="gastoImporte" min="0.01" step="0.01" placeholder="Ej. 50" />
+        </div>
+        <div>
+          <label class="field-label" for="gastoMetodo">¿De dónde salió el dinero?</label>
+          <select id="gastoMetodo">
+            <option value="Efectivo">Efectivo (Descuenta de Caja)</option>
+            <option value="Transferencia">Transferencia</option>
+          </select>
+        </div>
+      </div>
+
+      <label class="field-label" for="gastoNotas">Nota opcional</label>
+      <input type="text" id="gastoNotas" placeholder="Detalle adicional..." />
+
+      <button class="btn btn-red" onclick="saveExpense()">💾 GUARDAR GASTO EN GOOGLE SHEETS</button>
+    </div>
+
+    <div id="dinero-mov" class="card hidden">
+      <h3>🔄 Registrar entrada o salida manual de efectivo</h3>
+      <label class="field-label" for="cajaTipo">Tipo de movimiento</label>
+      <select id="cajaTipo">
+        <option value="Entrada">⬆️ Entrada de dinero (Ej. Fondo inicial de cambio)</option>
+        <option value="Salida">⬇️ Salida de dinero (Ej. Retiro de ganancias)</option>
+      </select>
+
+      <label class="field-label" for="cajaConcepto">Concepto *</label>
+      <input type="text" id="cajaConcepto" placeholder="Ej. Cambio inicial del día" />
+
+      <label class="field-label" for="cajaImporte">Monto ($) *</label>
+      <input type="number" id="cajaImporte" min="0.01" step="0.01" placeholder="Ej. 200" />
+
+      <label class="field-label" for="cajaNotas">Nota opcional</label>
+      <input type="text" id="cajaNotas" placeholder="Opcional..." />
+
+      <button class="btn btn-primary" onclick="saveManualCash()">💾 GUARDAR EN CAJA</button>
+    </div>
+
+    <div id="dinero-hist" class="card hidden">
+      <h3>📜 Últimos movimientos de dinero</h3>
+      <div id="cajaHistoryList"></div>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- PANTALLA 6: RESUMEN                                       -->
+  <!-- ========================================================= -->
+  <section id="screen-resumen" class="hidden">
+    <div class="section-head">
+      <button class="btn-back" onclick="goScreen('home')">⬅️ Inicio</button>
+      <h2 class="section-title">📊 Resumen del Negocio</h2>
+    </div>
+
+    <div class="card">
+      <h3>📅 Corte del Día (Hoy)</h3>
+      <div class="row-2">
+        <div style="background:#F0FDF4; padding:14px; border-radius:14px; border:1px solid #86EFAC;">
+          <div style="font-size:15px; font-weight:700; color:#166534;">Vendido hoy</div>
+          <div style="font-size:26px; font-weight:900; color:#15803D;" id="repVentasHoy">$0.00</div>
+        </div>
+        <div style="background:#EFF6FF; padding:14px; border-radius:14px; border:1px solid #93C5FD;">
+          <div style="font-size:15px; font-weight:700; color:#1E40AF;">Ganancia estimada hoy</div>
+          <div style="font-size:26px; font-weight:900; color:#1D4ED8;" id="repGananciaHoy">$0.00</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>📈 Acumulado General</h3>
+      <div style="display:grid; gap:10px; font-size:18px;">
+        <div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #E5E7EB;">
+          <span>Ventas totales registradas:</span>
+          <strong id="repVentasTotal">$0.00</strong>
+        </div>
+        <div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #E5E7EB;">
+          <span>Ganancia bruta acumulada:</span>
+          <strong style="color:var(--green);" id="repGananciaTotal">$0.00</strong>
+        </div>
+        <div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #E5E7EB;">
+          <span>Total fiado por cobrar:</span>
+          <strong style="color:var(--amber);" id="repPorCobrar">$0.00</strong>
+        </div>
+        <div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #E5E7EB;">
+          <span>Gastos acumulados:</span>
+          <strong style="color:var(--red);" id="repGastosTotal">$0.00</strong>
+        </div>
+        <div style="display:flex; justify-content:space-between; padding:8px 0;">
+          <span>Valor de tu inventario (precio venta):</span>
+          <strong style="color:var(--primary);" id="repValorInv">$0.00</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>🏆 Productos más vendidos</h3>
+      <div id="repTopProducts"></div>
+    </div>
+
+    <div class="card">
+      <h3>🧾 Últimas ventas realizadas</h3>
+      <div id="repRecentSales"></div>
+    </div>
+  </section>
+</main>
+
+<!-- BARRA INFERIOR RÁPIDA -->
+<nav class="bottom-nav">
+  <button class="bnav-btn active" id="bnav-home" onclick="goScreen('home')">
+    <span class="ico">🏠</span>
+    <span>Inicio</span>
+  </button>
+  <button class="bnav-btn" id="bnav-vender" onclick="goScreen('vender')">
+    <span class="ico">🛒</span>
+    <span>Vender</span>
+  </button>
+  <button class="bnav-btn" id="bnav-productos" onclick="goScreen('productos')">
+    <span class="ico">💄</span>
+    <span>Productos</span>
+  </button>
+  <button class="bnav-btn" id="bnav-fiado" onclick="goScreen('fiado')">
+    <span class="ico">📒</span>
+    <span>Fiado</span>
+  </button>
+</nav>
+
+<!-- ========================================================= -->
+<!-- MODAL 1: CONEXIÓN A GOOGLE SHEETS Y CONFIGURADOR AUTOMÁTICO -->
+<!-- ========================================================= -->
+<div id="setupModal" class="modal-backdrop">
+  <div class="modal-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <h2 style="margin:0; font-size:22px;">📗 Conectar con Google Sheets</h2>
+      <button class="btn-back" style="min-height:40px; padding:8px 12px;" onclick="closeModal('setupModal')">✖️</button>
+    </div>
+
+    <div id="protocolWarning" class="alert-box alert-err hidden">
+      <strong>⚠️ Estás abriendo este archivo desde tu computadora (file://).</strong><br/>
+      Google requiere que esta página esté publicada en un enlace seguro <strong>https://</strong> (por ejemplo en GitHub Pages o Netlify) para iniciar sesión con tu cuenta de Google.
+    </div>
+
+    <div class="card" style="background:#F8FAFC;">
+      <label class="field-label" for="cfgClientId">1. Client ID de Google Cloud (OAuth 2.0):</label>
+      <input type="text" id="cfgClientId" placeholder="Ej. 1234567890-abcdefg.apps.googleusercontent.com" />
+
+      <label class="field-label" for="cfgSheetUrl">2. Enlace (URL) o ID de tu Google Sheet:</label>
+      <input type="text" id="cfgSheetUrl" placeholder="Pega aquí la URL completa de tu hoja de Google..." />
+
+      <div class="row-2">
+        <button class="btn btn-green" onclick="connectGoogleSheet()">🔐 Conectar con Google</button>
+        <button class="btn btn-outline" onclick="disconnectGoogle()">🚪 Cerrar sesión</button>
+      </div>
+    </div>
+
+    <!-- BOTÓN PARA CREAR AUTOMÁTICAMENTE LAS 9 PESTAÑAS EN EL GOOGLE SHEET -->
+    <div id="initTabsBox" class="card hidden" style="border-color:#86EFAC; background:#F0FDF4;">
+      <h3>✨ ¿Tu Google Sheet está nuevo o vacío?</h3>
+      <p style="font-size:16px; margin-top:0;">
+        Toca el botón de abajo y la aplicación creará automáticamente las <strong>9 pestañas oficiales</strong> (<em>Productos, Ventas, DetalleVentas, Clientes, Abonos, MovimientosStock, Gastos, Caja, CargaInicialPorConfirmar</em>) con sus encabezados exactos.
+      </p>
+      <button class="btn btn-primary" onclick="initializeGoogleSheetTabs()">🪄 Crear / Verificar las 9 pestañas ahora</button>
+    </div>
+
+    <details style="margin-top:12px; border:2px solid #D1D5DB; border-radius:14px; padding:12px;">
+      <summary style="font-weight:900; font-size:18px; cursor:pointer; color:var(--green);">
+        📘 ¿Cómo obtener tu Client ID de Google? (2 minutos)
+      </summary>
+      <div style="margin-top:12px; font-size:16px;">
+        <p><span class="step-badge">Paso 1</span> Entra a <strong>console.cloud.google.com</strong> con tu cuenta de Google y crea un proyecto nuevo (ej. <em>Mi Tiendita</em>).</p>
+        <p><span class="step-badge">Paso 2</span> Ve a <strong>APIs y servicios &rarr; Biblioteca</strong>, busca <strong>Google Sheets API</strong> y haz clic en <strong>Habilitar</strong>.</p>
+        <p><span class="step-badge">Paso 3</span> Ve a <strong>Pantalla de consentimiento de OAuth</strong>, elige <strong>Externo</strong>, ponle nombre a la app, guarda y en <strong>Usuarios de prueba</strong> agrega tu correo de Gmail.</p>
+        <p><span class="step-badge">Paso 4</span> Ve a <strong>Credenciales &rarr; Crear credenciales &rarr; ID de cliente de OAuth</strong>, elige <strong>Aplicación web</strong> y en <strong>Orígenes autorizados de JavaScript</strong> pega exactamente:</p>
+        <div class="code-box" id="originDisplay"></div>
+        <button type="button" class="btn btn-outline btn-sm" onclick="copyOrigin()">📋 Copiar origen JavaScript</button>
+        <p style="margin-top:10px;"><span class="step-badge">Paso 5</span> Copia el <strong>ID de cliente</strong> (termina en <code>.apps.googleusercontent.com</code>) y pégalo arriba.</p>
+      </div>
+    </details>
+  </div>
+</div>
+
+<!-- ========================================================= -->
+<!-- MODAL 2: EDITAR PRODUCTO                                  -->
+<!-- ========================================================= -->
+<div id="editProdModal" class="modal-backdrop">
+  <div class="modal-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <h2 style="margin:0; font-size:22px;">✏️ Editar Producto</h2>
+      <button class="btn-back" style="min-height:40px; padding:8px 12px;" onclick="closeModal('editProdModal')">✖️</button>
+    </div>
+    <input type="hidden" id="editProdId" />
+    <label class="field-label">Nombre del producto</label>
+    <input type="text" id="editProdName" />
+
+    <div class="row-2">
+      <div>
+        <label class="field-label">Costo de compra ($)</label>
+        <input type="number" id="editProdCost" min="0" step="0.01" />
+      </div>
+      <div>
+        <label class="field-label">Precio de venta ($)</label>
+        <input type="number" id="editProdPrice" min="0" step="0.01" />
+      </div>
+    </div>
+
+    <div class="row-2">
+      <div>
+        <label class="field-label">Stock mínimo de alerta</label>
+        <input type="number" id="editProdMin" min="0" step="1" />
+      </div>
+      <div>
+        <label class="field-label">Estado del producto</label>
+        <select id="editProdActive">
+          <option value="Si">Activo (Disponible en tienda)</option>
+          <option value="No">Inactivo (Oculto)</option>
+        </select>
+      </div>
+    </div>
+
+    <label class="field-label">Notas</label>
+    <input type="text" id="editProdNotes" />
+
+    <button class="btn btn-primary" onclick="saveEditedProduct()">💾 GUARDAR CAMBIOS EN GOOGLE SHEETS</button>
+  </div>
+</div>
+
+<!-- ========================================================= -->
+<!-- MODAL 3: DETALLE DE CLIENTE FIADO Y REGISTRAR ABONO       -->
+<!-- ========================================================= -->
+<div id="clientDetailModal" class="modal-backdrop">
+  <div class="modal-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <h2 style="margin:0; font-size:22px;" id="modalClientName">👤 Cliente</h2>
+      <button class="btn-back" style="min-height:40px; padding:8px 12px;" onclick="closeModal('clientDetailModal')">✖️</button>
+    </div>
+
+    <div style="background:#FFFBEB; border:2px solid #FCD34D; border-radius:14px; padding:14px; margin-bottom:14px;">
+      <div style="font-size:16px; font-weight:700;">Saldo pendiente total:</div>
+      <div style="font-size:30px; font-weight:900; color:#B45309;" id="modalClientDebt">$0.00</div>
+    </div>
+
+    <div class="card" style="background:#F0FDF4; border-color:#86EFAC;">
+      <h3>💵 Registrar un abono</h3>
+      <label class="field-label" for="abonoSaleSelect">¿A qué nota/venta abona?</label>
+      <select id="abonoSaleSelect"></select>
+
+      <div class="row-2">
+        <div>
+          <label class="field-label" for="abonoAmount">Monto que abona ($) *</label>
+          <input type="number" id="abonoAmount" min="0.01" step="0.01" placeholder="Ej. 50" />
+        </div>
+        <div>
+          <label class="field-label" for="abonoMethod">Forma de pago</label>
+          <select id="abonoMethod">
+            <option value="Efectivo">Efectivo (Entra a Caja)</option>
+            <option value="Transferencia">Transferencia</option>
+          </select>
+        </div>
+      </div>
+
+      <label class="field-label" for="abonoNotes">Nota opcional</label>
+      <input type="text" id="abonoNotes" placeholder="Ej. Abono semanal..." />
+
+      <button class="btn btn-green" onclick="registerAbono()">✅ GUARDAR ABONO EN GOOGLE SHEETS</button>
+    </div>
+
+    <h3>📜 Historial de compras fiadas y abonos</h3>
+    <div id="modalClientHistory"></div>
+  </div>
+</div>
+
+<!-- ========================================================= -->
+<!-- MODAL 4: CONFIRMAR RENGLÓN DE LA LIBRETA INICIAL          -->
+<!-- ========================================================= -->
+<div id="confirmLibretaModal" class="modal-backdrop">
+  <div class="modal-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <h2 style="margin:0; font-size:22px;">📋 Confirmar producto de libreta</h2>
+      <button class="btn-back" style="min-height:40px; padding:8px 12px;" onclick="closeModal('confirmLibretaModal')">✖️</button>
+    </div>
+    <input type="hidden" id="libRowNumber" />
+    <p id="libOriginalText" style="background:#EFF6FF; padding:10px; border-radius:10px; font-size:16px;"></p>
+
+    <label class="field-label">Nombre corregido del producto *</label>
+    <input type="text" id="libName" />
+
+    <label class="field-label">Categoría</label>
+    <select id="libCat">
+      <option value="Maquillaje">Maquillaje</option>
+      <option value="Cuidado Facial">Cuidado Facial</option>
+      <option value="Cuidado Corporal">Cuidado Corporal</option>
+      <option value="Cabello">Cabello</option>
+      <option value="Uñas">Uñas</option>
+      <option value="Accesorios">Accesorios</option>
+      <option value="Otros">Otros</option>
+    </select>
+
+    <div class="row-2">
+      <div>
+        <label class="field-label">Cantidad física real *</label>
+        <input type="number" id="libQty" min="0" step="1" />
+      </div>
+      <div>
+        <label class="field-label">Precio de venta ($) *</label>
+        <input type="number" id="libPrice" min="0" step="0.01" />
+      </div>
+    </div>
+
+    <div class="row-2">
+      <div>
+        <label class="field-label">Costo de compra ($) (opcional)</label>
+        <input type="number" id="libCost" min="0" step="0.01" value="0" />
+      </div>
+      <div>
+        <label class="field-label">Stock mínimo alerta</label>
+        <input type="number" id="libMin" min="0" step="1" value="2" />
+      </div>
+    </div>
+
+    <button class="btn btn-green" onclick="promoteLibretaRow()">✅ PASAR A PRODUCTOS OFICIALES</button>
+  </div>
+</div>
+
+<script>
+/* ============================================================================
+   CONFIGURACIÓN REAL DE GOOGLE SHEETS API v4 + GOOGLE IDENTITY SERVICES
+   ============================================================================ */
+const STORAGE_KEYS = {
+  CLIENT_ID: 'mitiendita_gs_client_id',
+  SHEET_ID:  'mitiendita_gs_sheet_id',
+  SHEET_TITLE: 'mitiendita_gs_sheet_title'
+};
+
+// Definición exacta de las 9 pestañas y sus columnas en Google Sheets
+const SHEET_SCHEMA = {
+  Productos: ['ID_Producto', 'Nombre', 'Categoria', 'Costo_Compra', 'Precio_Venta', 'Stock_Inicial', 'Stock_Minimo', 'Activo', 'Notas'],
+  Ventas: ['ID_Venta', 'Fecha_Hora', 'ID_Cliente', 'Tipo_Pago', 'Total', 'Pago_Inicial', 'Abonos', 'Saldo_Pendiente', 'Estado', 'Notas'],
+  DetalleVentas: ['ID_Detalle', 'ID_Venta', 'ID_Producto', 'Producto', 'Cantidad', 'Precio_Unitario', 'Costo_Unitario', 'Importe', 'Costo_Total', 'Ganancia_Bruta', 'Estado_Venta'],
+  Clientes: ['ID_Cliente', 'Nombre', 'Telefono', 'Notas', 'Activo'],
+  Abonos: ['ID_Abono', 'ID_Venta', 'ID_Cliente', 'Fecha_Hora', 'Importe', 'Metodo_Pago', 'Notas'],
+  MovimientosStock: ['ID_Movimiento', 'Fecha_Hora', 'ID_Producto', 'Tipo_Movimiento', 'Cantidad', 'Motivo', 'Notas'],
+  Gastos: ['ID_Gasto', 'Fecha_Hora', 'Concepto', 'Categoria', 'Importe', 'Metodo_Pago', 'Notas'],
+  Caja: ['ID_MovCaja', 'Fecha_Hora', 'Tipo', 'Concepto', 'Importe', 'Metodo', 'ID_Relacionado', 'Notas'],
+  CargaInicialPorConfirmar: ['Renglon', 'Cantidad_Libreta', 'Producto_Libreta', 'Precio_Libreta', 'Confirmado', 'Cantidad_Final', 'Nombre_Corregido', 'Precio_Final', 'Notas']
+};
+
+let tokenClient = null;
+let accessToken = null;
+let tokenExpiresAt = 0;
+
+const DB = {
+  connected: false,
+  productos: [],
+  ventas: [],
+  detalleVentas: [],
+  clientes: [],
+  abonos: [],
+  movimientosStock: [],
+  gastos: [],
+  caja: [],
+  cargaInicial: []
+};
+
+let cart = [];
+let selectedPayType = 'Efectivo';
+let currentProdFilter = 'ALL';
+let currentClientModalId = null;
+
+/* ============================================================================
+   INICIALIZACIÓN AL ABRIR LA APP
+   ============================================================================ */
+window.addEventListener('DOMContentLoaded', () => {
+  const originEl = document.getElementById('originDisplay');
+  if (originEl) originEl.textContent = window.location.origin;
+
+  if (window.location.protocol === 'file:') {
+    document.getElementById('protocolWarning').classList.remove('hidden');
+  }
+
+  const savedClientId = localStorage.getItem(STORAGE_KEYS.CLIENT_ID) || '';
+  const savedSheetId  = localStorage.getItem(STORAGE_KEYS.SHEET_ID) || '';
+  const savedTitle    = localStorage.getItem(STORAGE_KEYS.SHEET_TITLE) || '';
+
+  document.getElementById('cfgClientId').value = savedClientId;
+  document.getElementById('cfgSheetUrl').value = savedSheetId;
+  if (savedTitle) {
+    document.getElementById('fileSubtitle').textContent = 'Google Sheet: ' + savedTitle;
+  }
+});
+
+function extractSpreadsheetId(input) {
+  const val = (input || '').trim();
+  const match = val.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+  return match ? match[1] : val;
+}
+
+/* ============================================================================
+   AUTENTICACIÓN CON GOOGLE IDENTITY SERVICES (GIS)
+   ============================================================================ */
+function ensureTokenClient(clientId) {
+  return new Promise((resolve, reject) => {
+    if (!window.google || !google.accounts || !google.accounts.oauth2) {
+      reject(new Error('La librería de Google aún está cargando. Espera 2 segundos e intenta de nuevo.'));
+      return;
+    }
+    tokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: clientId,
+      scope: 'https://www.googleapis.com/auth/spreadsheets',
+      callback: (tokenResponse) => {
+        if (tokenResponse.error) {
+          reject(new Error(tokenResponse.error_description || tokenResponse.error));
+          return;
+        }
+        accessToken = tokenResponse.access_token;
+        tokenExpiresAt = Date.now() + ((tokenResponse.expires_in || 3500) * 1000);
+        resolve(accessToken);
+      }
+    });
+    tokenClient.requestAccessToken({ prompt: '' });
+  });
+}
+
+async function getValidGoogleToken(forcePrompt = false) {
+  if (accessToken && Date.now() < tokenExpiresAt - 60000) {
+    return accessToken;
+  }
+  const clientId = localStorage.getItem(STORAGE_KEYS.CLIENT_ID);
+  if (!clientId) throw new Error('Configura primero tu Client ID de Google.');
+
+  return new Promise((resolve, reject) => {
+    if (!window.google || !google.accounts || !google.accounts.oauth2) {
+      reject(new Error('Librería de Google no disponible. Verifica tu conexión a internet.'));
+      return;
+    }
+    tokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: clientId,
+      scope: 'https://www.googleapis.com/auth/spreadsheets',
+      callback: (resp) => {
+        if (resp.error) {
+          reject(new Error(resp.error_description || resp.error));
+          return;
+        }
+        accessToken = resp.access_token;
+        tokenExpiresAt = Date.now() + ((resp.expires_in || 3500) * 1000);
+        resolve(accessToken);
+      }
+    });
+    tokenClient.requestAccessToken({ prompt: forcePrompt ? 'consent' : '' });
+  });
+}
+
+async function connectGoogleSheet() {
+  const clientId = document.getElementById('cfgClientId').value.trim();
+  const sheetId  = extractSpreadsheetId(document.getElementById('cfgSheetUrl').value);
+
+  if (!clientId || !sheetId) {
+    alert('Por favor ingresa tanto el Client ID de Google como el enlace o ID de tu Google Sheet.');
+    return;
+  }
+
+  localStorage.setItem(STORAGE_KEYS.CLIENT_ID, clientId);
+  localStorage.setItem(STORAGE_KEYS.SHEET_ID, sheetId);
+
+  setLoading(true);
+  try {
+    await getValidGoogleToken(true);
+    const meta = await sheetsFetch('');
+    const title = (meta.properties && meta.properties.title) || 'Hoja conectada';
+    localStorage.setItem(STORAGE_KEYS.SHEET_TITLE, title);
+    document.getElementById('fileSubtitle').textContent = 'Google Sheet: ' + title;
+    document.getElementById('initTabsBox').classList.remove('hidden');
+
+    const existingTitles = (meta.sheets || []).map(s => s.properties.title);
+    const missing = Object.keys(SHEET_SCHEMA).filter(t => !existingTitles.includes(t));
+
+    if (missing.length > 0) {
+      showToast(`⚠️ Conectado a "${title}", pero faltan ${missing.length} pestañas. Toca "Crear / Verificar las 9 pestañas ahora".`, 'warn');
+    } else {
+      closeModal('setupModal');
+      await syncAllData(true);
+    }
+  } catch (err) {
+    showToast('Error al conectar con Google Sheets: ' + err.message, 'err');
+  } finally {
+    setLoading(false);
+  }
+}
+
+function disconnectGoogle() {
+  if (accessToken && window.google && google.accounts && google.accounts.oauth2) {
+    google.accounts.oauth2.revoke(accessToken, () => {});
+  }
+  accessToken = null;
+  tokenExpiresAt = 0;
+  DB.connected = false;
+  updateConnBadge('warn', '⚪ Desconectado');
+  closeModal('setupModal');
+}
+
+/* ============================================================================
+   CLIENTE HTTP PARA GOOGLE SHEETS API v4 (CON BACKOFF ANTE LÍMITE 429)
+   ============================================================================ */
+async function sheetsFetch(subPath, options = {}, retries = 2) {
+  const token = await getValidGoogleToken(false);
+  const sheetId = localStorage.getItem(STORAGE_KEYS.SHEET_ID);
+  if (!sheetId) throw new Error('No hay ID de Google Sheet configurado.');
+
+  const url = `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}${subPath}`;
+  const res = await fetch(url, {
+    ...options,
+    headers: {
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      ...(options.headers || {})
+    }
+  });
+
+  if ((res.status === 429 || res.status === 503) && retries > 0) {
+    await new Promise(r => setTimeout(r, 1500));
+    return sheetsFetch(subPath, options, retries - 1);
+  }
+
+  if (!res.ok) {
+    let msg = `HTTP ${res.status}`;
+    try {
+      const errJson = await res.json();
+      if (errJson && errJson.error && errJson.error.message) {
+        msg = errJson.error.message;
+      }
+    } catch (_) {}
+    throw new Error(msg);
+  }
+
+  return res.json();
+}
+
+/* ============================================================================
+   CREAR AUTOMÁTICAMENTE LAS 9 PESTAÑAS Y ENCABEZADOS EN GOOGLE SHEETS
+   ============================================================================ */
+async function initializeGoogleSheetTabs() {
+  setLoading(true);
+  try {
+    const meta = await sheetsFetch('');
+    const existingTitles = (meta.sheets || []).map(s => s.properties.title);
+    const requests = [];
+
+    for (const tabName of Object.keys(SHEET_SCHEMA)) {
+      if (!existingTitles.includes(tabName)) {
+        requests.push({
+          addSheet: {
+            properties: {
+              title: tabName,
+              gridProperties: { frozenRowCount: 1 }
+            }
+          }
+        });
+      }
+    }
+
+    if (requests.length > 0) {
+      await sheetsFetch(':batchUpdate', {
+        method: 'POST',
+        body: JSON.stringify({ requests })
+      });
+    }
+
+    // Escribir encabezados en fila 1 de cada una de las 9 pestañas
+    const dataPayload = Object.entries(SHEET_SCHEMA).map(([tabName, headers]) => ({
+      range: `${tabName}!A1`,
+      values: [headers]
+    }));
+
+    await sheetsFetch('/values:batchUpdate', {
+      method: 'POST',
+      body: JSON.stringify({
+        valueInputOption: 'USER_ENTERED',
+        data: dataPayload
+      })
+    });
+
+    closeModal('setupModal');
+    await syncAllData(false);
+    showToast('✅ ¡Listo! Se crearon y configuraron las 9 pestañas en tu Google Sheet.', 'ok');
+  } catch (err) {
+    showToast('❌ Error al crear pestañas: ' + err.message, 'err');
+  } finally {
+    setLoading(false);
+  }
+}
+
+/* ============================================================================
+   LECTURA POR LOTES (batchGet) DE LAS 9 PESTAÑAS EN UNA SOLA LLAMADA
+   ============================================================================ */
+async function syncAllData(notifyUser = false) {
+  setLoading(true);
+  try {
+    const ranges = Object.keys(SHEET_SCHEMA)
+      .map(name => `ranges=${encodeURIComponent(name + '!A2:K2000')}`)
+      .join('&');
+
+    const batchRes = await sheetsFetch(`/values:batchGet?${ranges}&valueRenderOption=UNFORMATTED_VALUE`);
+    const vr = batchRes.valueRanges || [];
+
+    const getRows = (idx) => {
+      const vals = (vr[idx] && vr[idx].values) || [];
+      return vals.map((row, rIdx) => ({ _rowNum: rIdx + 2, values: row }));
+    };
+
+    DB.productos = getRows(0)
+      .filter(r => String(r.values[0] || '').trim() !== '')
+      .map(r => ({
+        _rowNum: r._rowNum,
+        id: String(r.values[0]).trim(),
+        nombre: String(r.values[1] || '').trim(),
+        categoria: String(r.values[2] || 'Otros').trim(),
+        costoCompra: toNum(r.values[3]),
+        precioVenta: toNum(r.values[4]),
+        stockInicial: toNum(r.values[5]),
+        stockMinimo: toNum(r.values[6]),
+        activo: String(r.values[7] || 'Si').trim(),
+        notas: String(r.values[8] || '').trim()
+      }));
+
+    DB.ventas = getRows(1)
+      .filter(r => String(r.values[0] || '').trim() !== '')
+      .map(r => ({
+        _rowNum: r._rowNum,
+        id: String(r.values[0]).trim(),
+        fechaHora: String(r.values[1] || '').trim(),
+        idCliente: String(r.values[2] || '').trim(),
+        tipoPago: String(r.values[3] || '').trim(),
+        total: toNum(r.values[4]),
+        pagoInicial: toNum(r.values[5]),
+        estado: String(r.values[8] || 'Confirmada').trim(),
+        notas: String(r.values[9] || '').trim()
+      }));
+
+    DB.detalleVentas = getRows(2)
+      .filter(r => String(r.values[0] || '').trim() !== '')
+      .map(r => ({
+        _rowNum: r._rowNum,
+        id: String(r.values[0]).trim(),
+        idVenta: String(r.values[1] || '').trim(),
+        idProducto: String(r.values[2] || '').trim(),
+        nombreProducto: String(r.values[3] || '').trim(),
+        cantidad: toNum(r.values[4]),
+        precioUnitario: toNum(r.values[5]),
+        costoUnitario: toNum(r.values[6]),
+        importe: toNum(r.values[7]) || (toNum(r.values[4]) * toNum(r.values[5])),
+        costoTotal: toNum(r.values[8]) || (toNum(r.values[4]) * toNum(r.values[6])),
+        gananciaBruta: toNum(r.values[9]) || (toNum(r.values[4]) * (toNum(r.values[5]) - toNum(r.values[6]))),
+        estadoVenta: String(r.values[10] || 'Confirmada').trim()
+      }));
+
+    DB.clientes = getRows(3)
+      .filter(r => String(r.values[0] || '').trim() !== '')
+      .map(r => ({
+        _rowNum: r._rowNum,
+        id: String(r.values[0]).trim(),
+        nombre: String(r.values[1] || '').trim(),
+        telefono: String(r.values[2] || '').trim(),
+        notas: String(r.values[3] || '').trim(),
+        activo: String(r.values[4] || 'Si').trim()
+      }));
+
+    DB.abonos = getRows(4)
+      .filter(r => String(r.values[0] || '').trim() !== '')
+      .map(r => ({
+        _rowNum: r._rowNum,
+        id: String(r.values[0]).trim(),
+        idVenta: String(r.values[1] || '').trim(),
+        idCliente: String(r.values[2] || '').trim(),
+        fechaHora: String(r.values[3] || '').trim(),
+        importe: toNum(r.values[4]),
+        metodoPago: String(r.values[5] || '').trim(),
+        notas: String(r.values[6] || '').trim()
+      }));
+
+    DB.movimientosStock = getRows(5)
+      .filter(r => String(r.values[0] || '').trim() !== '')
+      .map(r => ({
+        _rowNum: r._rowNum,
+        id: String(r.values[0]).trim(),
+        fechaHora: String(r.values[1] || '').trim(),
+        idProducto: String(r.values[2] || '').trim(),
+        tipoMovimiento: String(r.values[3] || '').trim(),
+        cantidad: toNum(r.values[4]),
+        motivo: String(r.values[5] || '').trim(),
+        notas: String(r.values[6] || '').trim()
+      }));
+
+    DB.gastos = getRows(6)
+      .filter(r => String(r.values[0] || '').trim() !== '')
+      .map(r => ({
+        _rowNum: r._rowNum,
+        id: String(r.values[0]).trim(),
+        fechaHora: String(r.values[1] || '').trim(),
+        concepto: String(r.values[2] || '').trim(),
+        categoria: String(r.values[3] || '').trim(),
+        importe: toNum(r.values[4]),
+        metodoPago: String(r.values[5] || '').trim(),
+        notas: String(r.values[6] || '').trim()
+      }));
+
+    DB.caja = getRows(7)
+      .filter(r => String(r.values[0] || '').trim() !== '')
+      .map(r => ({
+        _rowNum: r._rowNum,
+        id: String(r.values[0]).trim(),
+        fechaHora: String(r.values[1] || '').trim(),
+        tipo: String(r.values[2] || '').trim(),
+        concepto: String(r.values[3] || '').trim(),
+        importe: toNum(r.values[4]),
+        metodo: String(r.values[5] || '').trim(),
+        idRelacionado: String(r.values[6] || '').trim(),
+        notas: String(r.values[7] || '').trim()
+      }));
+
+    DB.cargaInicial = getRows(8)
+      .filter(r => String(r.values[0] || '').trim() !== '')
+      .map(r => ({
+        _rowNum: r._rowNum,
+        renglon: String(r.values[0]).trim(),
+        cantRaw: String(r.values[1] || '').trim(),
+        prodRaw: String(r.values[2] || '').trim(),
+        precioRaw: String(r.values[3] || '').trim(),
+        confirmado: String(r.values[4] || 'No').trim(),
+        cantFinal: r.values[5],
+        nombreCorregido: r.values[6],
+        precioFinal: r.values[7],
+        notas: String(r.values[8] || '').trim()
+      }));
+
+    DB.connected = true;
+    updateConnBadge('ok', '🟢 Conectado a Google');
+    document.getElementById('welcomeBanner').classList.add('hidden');
+    refreshAllViews();
+
+    if (notifyUser) {
+      showToast('✅ Datos actualizados desde Google Sheets.', 'ok');
+    }
+  } catch (err) {
+    DB.connected = false;
+    updateConnBadge('warn', '🔴 Sin conexión');
+    showToast('Error al leer Google Sheets: ' + err.message, 'err');
+  } finally {
+    setLoading(false);
+  }
+}
+
+/* ============================================================================
+   ESCRITURA REAL EN GOOGLE SHEETS (append & update)
+   ============================================================================ */
+async function appendRowToSheet(sheetName, valuesArray) {
+  if (!DB.connected) {
+    throw new Error('Primero conecta tu Google Sheet (botón ⚙️ Conectar).');
+  }
+  const range = encodeURIComponent(`${sheetName}!A:K`);
+  await sheetsFetch(`/values/${range}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`, {
+    method: 'POST',
+    body: JSON.stringify({
+      majorDimension: 'ROWS',
+      values: [valuesArray]
+    })
+  });
+}
+
+async function updateRowInSheet(sheetName, rowNum, valuesArray) {
+  if (!DB.connected) {
+    throw new Error('Primero conecta tu Google Sheet.');
+  }
+  const range = encodeURIComponent(`${sheetName}!A${rowNum}`);
+  await sheetsFetch(`/values/${range}?valueInputOption=USER_ENTERED`, {
+    method: 'PUT',
+    body: JSON.stringify({
+      majorDimension: 'ROWS',
+      values: [valuesArray]
+    })
+  });
+}
+
+/* ============================================================================
+   CÁLCULOS DE INVENTARIO, SALDOS Y CAJA
+   ============================================================================ */
+function getProductStats(prod) {
+  let entradas = 0;
+  let salidasNoVenta = 0;
+  for (const m of DB.movimientosStock) {
+    if (m.idProducto === prod.id) {
+      if (m.tipoMovimiento === 'Entrada' || m.tipoMovimiento === 'Ajuste positivo') {
+        entradas += m.cantidad;
+      } else if (['Mermas', 'Consumo personal', 'Ajuste negativo'].includes(m.tipoMovimiento)) {
+        salidasNoVenta += m.cantidad;
+      }
+    }
+  }
+
+  let vendidos = 0;
+  for (const d of DB.detalleVentas) {
+    const parentSale = DB.ventas.find(v => v.id === d.idVenta);
+    const est = parentSale ? parentSale.estado : d.estadoVenta;
+    if (d.idProducto === prod.id && est === 'Confirmada') {
+      vendidos += d.cantidad;
+    }
+  }
+
+  const stockActual = prod.stockInicial + entradas - vendidos - salidasNoVenta;
+  return {
+    stockActual,
+    vendidos,
+    valorInventario: Math.max(0, stockActual) * prod.precioVenta
+  };
+}
+
+function getSalePendingBalance(venta) {
+  if (venta.estado !== 'Confirmada') return 0;
+  const abonosSum = DB.abonos
+    .filter(a => a.idVenta === venta.id)
+    .reduce((acc, a) => acc + a.importe, 0);
+  return Math.max(0, venta.total - venta.pagoInicial - abonosSum);
+}
+
+function getCashBalance() {
+  let entradas = 0;
+  let salidas = 0;
+  for (const c of DB.caja) {
+    if (c.metodo === 'Efectivo' || c.metodo === '') {
+      if (c.tipo === 'Entrada') entradas += c.importe;
+      if (c.tipo === 'Salida') salidas += c.importe;
+    }
+  }
+  return { entradas, salidas, saldo: entradas - salidas };
+}
+
+function nextId(prefix, list, pad = 3) {
+  let maxNum = 0;
+  for (const item of list) {
+    const num = parseInt(String(item.id || '').replace(/\D/g, ''), 10);
+    if (!isNaN(num) && num > maxNum) maxNum = num;
+  }
+  return prefix + String(maxNum + 1).padStart(pad, '0');
+}
+
+function nowFormatted() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function todayPrefix() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/* ============================================================================
+   NAVEGACIÓN Y RENDERIZADO
+   ============================================================================ */
+function goScreen(name) {
+  ['home', 'vender', 'mercancia', 'productos', 'fiado', 'dinero', 'resumen'].forEach(s => {
+    document.getElementById('screen-' + s).classList.toggle('hidden', s !== name);
+  });
+  ['home', 'vender', 'productos', 'fiado'].forEach(b => {
+    const el = document.getElementById('bnav-' + b);
+    if (el) el.classList.toggle('active', b === name);
+  });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  refreshAllViews();
+}
+
+function refreshAllViews() {
+  updateHomeKPIs();
+  renderPosSearch();
+  renderCart();
+  populateClientDropdowns();
+  filterRestockSelect();
+  renderLibretaList();
+  renderProductsList();
+  renderFiadosList();
+  renderDineroView();
+  renderResumenView();
+}
+
+function updateHomeKPIs() {
+  const today = todayPrefix();
+  const ventasHoy = DB.ventas
+    .filter(v => v.estado === 'Confirmada' && v.fechaHora.startsWith(today))
+    .reduce((acc, v) => acc + v.total, 0);
+
+  const cash = getCashBalance();
+
+  let pocasCount = 0;
+  for (const p of DB.productos) {
+    if (p.activo.toLowerCase() === 'no') continue;
+    if (getProductStats(p).stockActual <= p.stockMinimo) pocasCount++;
+  }
+
+  const adeudosTotal = DB.ventas.reduce((acc, v) => acc + getSalePendingBalance(v), 0);
+
+  document.getElementById('kpiVentasHoy').textContent = formatMoney(ventasHoy);
+  document.getElementById('kpiCaja').textContent = formatMoney(cash.saldo);
+  document.getElementById('kpiPocas').textContent = pocasCount;
+  document.getElementById('kpiFiados').textContent = formatMoney(adeudosTotal);
+}
+
+/* ============================================================================
+   1. VENDER (PUNTO DE VENTA)
+   ============================================================================ */
+function renderPosSearch() {
+  const q = (document.getElementById('posSearch').value || '').toLowerCase().trim();
+  const container = document.getElementById('posSearchResults');
+  const activos = DB.productos.filter(p => p.activo.toLowerCase() !== 'no');
+  const matches = q
+    ? activos.filter(p => p.nombre.toLowerCase().includes(q) || p.id.toLowerCase().includes(q))
+    : activos.slice(0, 6);
+
+  if (matches.length === 0) {
+    container.innerHTML = `<p style="color:var(--text-muted); margin:6px 0;">No se encontraron productos.</p>`;
+    return;
+  }
+
+  container.innerHTML = matches.slice(0, 8).map(p => {
+    const st = getProductStats(p);
+    const badge = st.stockActual <= 0
+      ? `<span class="badge badge-red">Agotado (0)</span>`
+      : st.stockActual <= p.stockMinimo
+        ? `<span class="badge badge-amber">Quedan ${st.stockActual}</span>`
+        : `<span class="badge badge-green">Disponibles: ${st.stockActual}</span>`;
+
+    return `
+      <div class="prod-item">
+        <div class="prod-info">
+          <div class="prod-name">${escapeHtml(p.nombre)}</div>
+          <div class="prod-meta">
+            <strong style="color:var(--green); font-size:18px;">${formatMoney(p.precioVenta)}</strong>
+            ${badge}
+          </div>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="addToCart('${p.id}')">➕ Agregar</button>
+      </div>
+    `;
+  }).join('');
+}
+
+function addToCart(prodId) {
+  const prod = DB.productos.find(p => p.id === prodId);
+  if (!prod) return;
+  const st = getProductStats(prod);
+  const existing = cart.find(c => c.id === prodId);
+  const desiredQty = (existing ? existing.qty : 0) + 1;
+
+  if (desiredQty > st.stockActual) {
+    const allow = confirm(
+      `⚠️ Atención: De "${prod.nombre}" solo hay ${st.stockActual} piezas registradas.\n\n¿Deseas autorizar vender ${desiredQty} piezas de todas formas?`
+    );
+    if (!allow) return;
+  }
+
+  if (existing) existing.qty = desiredQty;
+  else cart.push({ id: prod.id, nombre: prod.nombre, precio: prod.precioVenta, costo: prod.costoCompra, qty: 1 });
+  renderCart();
+}
+
+function changeCartQty(prodId, delta) {
+  const idx = cart.findIndex(c => c.id === prodId);
+  if (idx === -1) return;
+  const item = cart[idx];
+  const newQty = item.qty + delta;
+
+  if (newQty <= 0) {
+    cart.splice(idx, 1);
+    renderCart();
+    return;
+  }
+
+  if (delta > 0) {
+    const prod = DB.productos.find(p => p.id === prodId);
+    const st = prod ? getProductStats(prod) : { stockActual: 0 };
+    if (newQty > st.stockActual) {
+      const allow = confirm(
+        `⚠️ Atención: Solo tienes ${st.stockActual} piezas disponibles de "${item.nombre}".\n\n¿Autorizas vender ${newQty} piezas?`
+      );
+      if (!allow) return;
+    }
+  }
+  item.qty = newQty;
+  renderCart();
+}
+
+function renderCart() {
+  const listEl = document.getElementById('cartList');
+  const totalUnits = cart.reduce((a, b) => a + b.qty, 0);
+  const totalMoney = cart.reduce((a, b) => a + (b.qty * b.precio), 0);
+
+  document.getElementById('cartCount').textContent = totalUnits;
+  document.getElementById('cartTotal').textContent = formatMoney(totalMoney);
+
+  if (cart.length === 0) {
+    listEl.innerHTML = `<p style="color:var(--text-muted); margin:8px 0;">Aún no has agregado productos. Búscalos arriba y toca <strong>+ Agregar</strong>.</p>`;
+    return;
+  }
+
+  listEl.innerHTML = cart.map(c => `
+    <div class="cart-row">
+      <div style="flex:1; min-width:160px;">
+        <div style="font-weight:900; font-size:18px;">${escapeHtml(c.nombre)}</div>
+        <div style="color:var(--text-muted); font-size:15px;">${formatMoney(c.precio)} c/u &rarr; <strong>${formatMoney(c.precio * c.qty)}</strong></div>
+      </div>
+      <div class="qty-box">
+        <button class="qty-btn" onclick="changeCartQty('${c.id}', -1)">−</button>
+        <span class="qty-num">${c.qty}</span>
+        <button class="qty-btn" onclick="changeCartQty('${c.id}', 1)">+</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function selectPayType(type) {
+  selectedPayType = type;
+  ['Efectivo', 'Transferencia', 'Fiado'].forEach(t => {
+    document.getElementById('payOpt-' + t).classList.toggle('selected', t === type);
+  });
+  document.getElementById('fiadoSaleBox').classList.toggle('hidden', type !== 'Fiado');
+}
+
+function populateClientDropdowns() {
+  const sel = document.getElementById('saleClientSelect');
+  if (!sel) return;
+  const activos = DB.clientes.filter(c => c.activo.toLowerCase() !== 'no');
+  sel.innerHTML = activos.length === 0
+    ? `<option value="">-- Primero registra un cliente --</option>`
+    : activos.map(c => `<option value="${c.id}">${escapeHtml(c.nombre)} (${c.id})</option>`).join('');
+}
+
+async function quickNewClientInSale() {
+  const nombre = prompt('Escribe el nombre completo del cliente:');
+  if (!nombre || !nombre.trim()) return;
+  const tel = prompt('Teléfono del cliente (opcional):') || '';
+  setLoading(true);
+  try {
+    const newId = nextId('C', DB.clientes, 3);
+    await appendRowToSheet('Clientes', [newId, nombre.trim(), tel.trim(), '', 'Si']);
+    await syncAllData(false);
+    document.getElementById('saleClientSelect').value = newId;
+    showToast(`✅ Cliente "${nombre.trim()}" guardado en Google Sheets.`, 'ok');
+  } catch (err) {
+    showToast('Error al guardar cliente: ' + err.message, 'err');
+  } finally {
+    setLoading(false);
+  }
+}
+
+async function confirmSale() {
+  if (!DB.connected) {
+    showToast('⚠️ Conecta primero tu Google Sheet (botón ⚙️ Conectar).', 'err');
+    return;
+  }
+  if (cart.length === 0) {
+    showToast('⚠️ Agrega al menos un producto antes de cobrar.', 'warn');
+    return;
+  }
+
+  const total = cart.reduce((a, b) => a + (b.qty * b.precio), 0);
+  let idCliente = '';
+  let pagoInicial = total;
+
+  if (selectedPayType === 'Fiado') {
+    idCliente = document.getElementById('saleClientSelect').value;
+    if (!idCliente) {
+      showToast('⚠️ Selecciona o registra un cliente para venta fiada.', 'warn');
+      return;
+    }
+    pagoInicial = Math.max(0, toNum(document.getElementById('saleInitialPay').value));
+    if (pagoInicial > total) {
+      showToast('⚠️ El pago inicial no puede ser mayor al total.', 'warn');
+      return;
+    }
+  }
+
+  const notas = document.getElementById('saleNotes').value.trim();
+  const btn = document.getElementById('btnConfirmSale');
+  btn.disabled = true;
+  setLoading(true);
+
+  try {
+    const fecha = nowFormatted();
+    const idVenta = nextId('V', DB.ventas, 4);
+
+    // Fórmula dinámica en Google Sheets para Abonos y Saldo Pendiente
+    const rowVentaEst = DB.ventas.length + 2;
+    const fAbonos = `=SUMIF(Abonos!$B$2:$B$5000, A${rowVentaEst}, Abonos!$E$2:$E$5000)`;
+    const fSaldo  = `=IF(I${rowVentaEst}="Cancelada", 0, MAX(0, E${rowVentaEst}-F${rowVentaEst}-G${rowVentaEst}))`;
+
+    await appendRowToSheet('Ventas', [
+      idVenta, fecha, idCliente, selectedPayType, total, pagoInicial, fAbonos, fSaldo, 'Confirmada', notas
+    ]);
+
+    let detCounter = DB.detalleVentas.length;
+    for (const item of cart) {
+      detCounter++;
+      const idDet = 'D' + String(detCounter).padStart(4, '0');
+      const rDet = detCounter + 1;
+      await appendRowToSheet('DetalleVentas', [
+        idDet,
+        idVenta,
+        item.id,
+        item.nombre,
+        item.qty,
+        item.precio,
+        item.costo,
+        `=E${rDet}*F${rDet}`,
+        `=E${rDet}*G${rDet}`,
+        `=H${rDet}-I${rDet}`,
+        'Confirmada'
+      ]);
+    }
+
+    if (selectedPayType === 'Efectivo' && total > 0) {
+      const idCaja = nextId('MC', DB.caja, 4);
+      await appendRowToSheet('Caja', [idCaja, fecha, 'Entrada', `Venta ${idVenta}`, total, 'Efectivo', idVenta, notas]);
+    } else if (selectedPayType === 'Fiado' && pagoInicial > 0) {
+      const idCaja = nextId('MC', DB.caja, 4);
+      await appendRowToSheet('Caja', [idCaja, fecha, 'Entrada', `Pago inicial fiado ${idVenta}`, pagoInicial, 'Efectivo', idVenta, notas]);
+    }
+
+    cart = [];
+    document.getElementById('saleNotes').value = '';
+    document.getElementById('saleInitialPay').value = '0';
+    selectPayType('Efectivo');
+
+    await syncAllData(false);
+    showToast(`✅ ¡Venta ${idVenta} guardada en Google Sheets por ${formatMoney(total)}!`, 'ok');
+    goScreen('home');
+  } catch (err) {
+    showToast('❌ Google Sheets NO confirmó el guardado: ' + err.message, 'err');
+  } finally {
+    btn.disabled = false;
+    setLoading(false);
+  }
+}
+
+/* ============================================================================
+   2. AGREGAR MERCANCÍA Y LIBRETA INICIAL
+   ============================================================================ */
+function switchMercanciaTab(tab) {
+  ['surtir', 'nuevo', 'libreta'].forEach(t => {
+    document.getElementById('mercancia-' + t).classList.toggle('hidden', t !== tab);
+    document.getElementById('tabBtn-' + t).classList.toggle('active', t === tab);
+  });
+}
+
+function filterRestockSelect() {
+  const q = (document.getElementById('restockSearch').value || '').toLowerCase().trim();
+  const sel = document.getElementById('restockProductSelect');
+  if (!sel) return;
+
+  const list = DB.productos.filter(p => p.nombre.toLowerCase().includes(q) || p.id.toLowerCase().includes(q));
+  sel.innerHTML = list.length === 0
+    ? `<option value="">-- Sin coincidencias --</option>`
+    : list.map(p => `<option value="${p.id}">${escapeHtml(p.nombre)} (Actual: ${getProductStats(p).stockActual} pzs)</option>`).join('');
+}
+
+async function saveStockMovement() {
+  if (!DB.connected) return showToast('⚠️ Conecta primero tu Google Sheet.', 'err');
+  const idProducto = document.getElementById('restockProductSelect').value;
+  const qty = Math.floor(toNum(document.getElementById('restockQty').value));
+  const tipo = document.getElementById('restockType').value;
+  const notas = document.getElementById('restockNotes').value.trim();
+
+  if (!idProducto || qty <= 0) return showToast('⚠️ Selecciona un producto y cantidad mayor a 0.', 'warn');
+
+  setLoading(true);
+  try {
+    const idMov = nextId('M', DB.movimientosStock, 4);
+    await appendRowToSheet('MovimientosStock', [idMov, nowFormatted(), idProducto, tipo, qty, tipo, notas]);
+    document.getElementById('restockQty').value = '';
+    document.getElementById('restockNotes').value = '';
+    await syncAllData(false);
+    showToast(`✅ Existencias actualizadas en Google Sheets (${tipo}: ${qty} pzs).`, 'ok');
+  } catch (err) {
+    showToast('❌ Error al guardar movimiento: ' + err.message, 'err');
+  } finally {
+    setLoading(false);
+  }
+}
+
+async function createNewProduct() {
+  if (!DB.connected) return showToast('⚠️ Conecta primero tu Google Sheet.', 'err');
+  const nombre = document.getElementById('newProdName').value.trim();
+  const cat = document.getElementById('newProdCat').value;
+  const costo = toNum(document.getElementById('newProdCost').value);
+  const precio = toNum(document.getElementById('newProdPrice').value);
+  const stock = Math.floor(toNum(document.getElementById('newProdStock').value));
+  const minimo = Math.floor(toNum(document.getElementById('newProdMin').value));
+  const notas = document.getElementById('newProdNotes').value.trim();
+
+  if (!nombre || precio <= 0) return showToast('⚠️ Escribe nombre y precio de venta.', 'warn');
+
+  setLoading(true);
+  try {
+    const idProd = nextId('P', DB.productos, 3);
+    await appendRowToSheet('Productos', [idProd, nombre, cat, costo, precio, stock, minimo, 'Si', notas]);
+    document.getElementById('newProdName').value = '';
+    document.getElementById('newProdCost').value = '';
+    document.getElementById('newProdPrice').value = '';
+    document.getElementById('newProdStock').value = '';
+    document.getElementById('newProdNotes').value = '';
+    await syncAllData(false);
+    showToast(`✅ Producto "${nombre}" registrado (${idProd}).`, 'ok');
+  } catch (err) {
+    showToast('❌ Error al registrar producto: ' + err.message, 'err');
+  } finally {
+    setLoading(false);
+  }
+}
+
+function renderLibretaList() {
+  const container = document.getElementById('libretaList');
+  if (!container) return;
+  const pendientes = DB.cargaInicial.filter(r => r.confirmado.toLowerCase() !== 'si');
+  if (pendientes.length === 0) {
+    container.innerHTML = `<p style="color:var(--green); font-weight:800;">🎉 No hay renglones pendientes en CargaInicialPorConfirmar.</p>`;
+    return;
+  }
+  container.innerHTML = pendientes.map(r => `
+    <div class="prod-item">
+      <div class="prod-info">
+        <div class="prod-name">#${escapeHtml(r.renglon)} — ${escapeHtml(r.prodRaw)}</div>
+        <div class="prod-meta">
+          <span>Cant. libreta: <strong>${escapeHtml(r.cantRaw)}</strong></span>
+          <span>Precio libreta: <strong>${escapeHtml(r.precioRaw)}</strong></span>
+        </div>
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="openLibretaModal(${r._rowNum})">✅ Confirmar</button>
+    </div>
+  `).join('');
+}
+
+function openLibretaModal(rowNum) {
+  const row = DB.cargaInicial.find(r => r._rowNum === rowNum);
+  if (!row) return;
+  document.getElementById('libRowNumber').value = row._rowNum;
+  document.getElementById('libOriginalText').innerHTML =
+    `<strong>En libreta dice:</strong> "${escapeHtml(row.prodRaw)}" | Cantidad: "${escapeHtml(row.cantRaw)}" | Precio: "${escapeHtml(row.precioRaw)}"`;
+  document.getElementById('libName').value = row.nombreCorregido || row.prodRaw.replace('(?)', '').trim();
+  const parsedQty = parseInt(String(row.cantFinal || row.cantRaw).replace(/\D/g, ''), 10);
+  document.getElementById('libQty').value = isNaN(parsedQty) ? 1 : parsedQty;
+  const parsedPrice = parseFloat(String(row.precioFinal || row.precioRaw).replace(/[^0-9.]/g, ''));
+  document.getElementById('libPrice').value = isNaN(parsedPrice) ? 0 : parsedPrice;
+  document.getElementById('libCost').value = 0;
+  openModal('confirmLibretaModal');
+}
+
+async function promoteLibretaRow() {
+  const rowNum = parseInt(document.getElementById('libRowNumber').value, 10);
+  const row = DB.cargaInicial.find(r => r._rowNum === rowNum);
+  if (!row) return;
+
+  const nombre = document.getElementById('libName').value.trim();
+  const cat = document.getElementById('libCat').value;
+  const qty = Math.floor(toNum(document.getElementById('libQty').value));
+  const price = toNum(document.getElementById('libPrice').value);
+  const cost = toNum(document.getElementById('libCost').value);
+  const min = Math.floor(toNum(document.getElementById('libMin').value));
+
+  if (!nombre || price <= 0) return alert('Verifica el nombre y el precio de venta.');
+
+  setLoading(true);
+  try {
+    const idProd = nextId('P', DB.productos, 3);
+    await appendRowToSheet('Productos', [idProd, nombre, cat, cost, price, qty, min, 'Si', 'Confirmado desde libreta']);
+    await updateRowInSheet('CargaInicialPorConfirmar', row._rowNum, [
+      row.renglon, row.cantRaw, row.prodRaw, row.precioRaw, 'Si', qty, nombre, price, `Pasado a Productos como ${idProd}`
+    ]);
+    closeModal('confirmLibretaModal');
+    await syncAllData(false);
+    showToast(`✅ "${nombre}" confirmado y agregado al catálogo (${idProd}).`, 'ok');
+  } catch (err) {
+    showToast('❌ Error al confirmar renglón: ' + err.message, 'err');
+  } finally {
+    setLoading(false);
+  }
+}
+
+/* ============================================================================
+   3. PRODUCTOS (CATÁLOGO Y SEMÁFORO)
+   ============================================================================ */
+function setProdFilter(filter) {
+  currentProdFilter = filter;
+  renderProductsList();
+}
+
+function renderProductsList() {
+  const q = (document.getElementById('prodFilterInput').value || '').toLowerCase().trim();
+  const container = document.getElementById('productsListContainer');
+  let cAll = 0, cLow = 0, cOut = 0;
+
+  const enriched = DB.productos.map(p => {
+    const st = getProductStats(p);
+    cAll++;
+    if (st.stockActual <= 0) cOut++;
+    else if (st.stockActual <= p.stockMinimo) cLow++;
+    return { ...p, ...st };
+  });
+
+  document.getElementById('cntAll').textContent = cAll;
+  document.getElementById('cntLow').textContent = cLow;
+  document.getElementById('cntOut').textContent = cOut;
+
+  const filtered = enriched.filter(p => {
+    const matchText = p.nombre.toLowerCase().includes(q) || p.id.toLowerCase().includes(q) || p.categoria.toLowerCase().includes(q);
+    if (!matchText) return false;
+    if (currentProdFilter === 'OUT') return p.stockActual <= 0;
+    if (currentProdFilter === 'LOW') return p.stockActual > 0 && p.stockActual <= p.stockMinimo;
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    container.innerHTML = `<div class="card"><p style="color:var(--text-muted); margin:0;">No hay productos para mostrar.</p></div>`;
+    return;
+  }
+
+  container.innerHTML = filtered.map(p => {
+    const semaforo = p.stockActual <= 0
+      ? `<span class="badge badge-red">🔴 Agotado (0 pzs)</span>`
+      : p.stockActual <= p.stockMinimo
+        ? `<span class="badge badge-amber">🟡 Pocas piezas (${p.stockActual} pzs)</span>`
+        : `<span class="badge badge-green">🟢 Suficiente (${p.stockActual} pzs)</span>`;
+    const inactivoTag = p.activo.toLowerCase() === 'no' ? `<span class="badge badge-gray">Inactivo</span>` : '';
+
+    return `
+      <div class="prod-item">
+        <div class="prod-info">
+          <div class="prod-name">${escapeHtml(p.nombre)} <small style="color:var(--text-muted); font-weight:600;">(${p.id})</small></div>
+          <div class="prod-meta" style="margin-bottom:6px;">${semaforo} ${inactivoTag}</div>
+          <div class="prod-meta">
+            <span>Venta: <strong style="color:var(--green); font-size:17px;">${formatMoney(p.precioVenta)}</strong></span>
+            <span>Costo: <strong>${formatMoney(p.costoCompra)}</strong></span>
+            <span>Vendidos: <strong>${p.vendidos}</strong></span>
+          </div>
+        </div>
+        <button class="btn btn-outline btn-sm" onclick="openEditProduct('${p.id}')">✏️ Editar</button>
+      </div>
+    `;
+  }).join('');
+}
+
+function openEditProduct(prodId) {
+  const p = DB.productos.find(x => x.id === prodId);
+  if (!p) return;
+  document.getElementById('editProdId').value = p.id;
+  document.getElementById('editProdName').value = p.nombre;
+  document.getElementById('editProdCost').value = p.costoCompra;
+  document.getElementById('editProdPrice').value = p.precioVenta;
+  document.getElementById('editProdMin').value = p.stockMinimo;
+  document.getElementById('editProdActive').value = p.activo.toLowerCase() === 'no' ? 'No' : 'Si';
+  document.getElementById('editProdNotes').value = p.notas;
+  openModal('editProdModal');
+}
+
+async function saveEditedProduct() {
+  const id = document.getElementById('editProdId').value;
+  const p = DB.productos.find(x => x.id === id);
+  if (!p) return;
+
+  const nombre = document.getElementById('editProdName').value.trim();
+  const costo = toNum(document.getElementById('editProdCost').value);
+  const precio = toNum(document.getElementById('editProdPrice').value);
+  const min = Math.floor(toNum(document.getElementById('editProdMin').value));
+  const activo = document.getElementById('editProdActive').value;
+  const notas = document.getElementById('editProdNotes').value.trim();
+
+  if (!nombre || precio <= 0) return alert('El nombre y el precio de venta son obligatorios.');
+
+  setLoading(true);
+  try {
+    await updateRowInSheet('Productos', p._rowNum, [
+      p.id, nombre, p.categoria, costo, precio, p.stockInicial, min, activo, notas
+    ]);
+    closeModal('editProdModal');
+    await syncAllData(false);
+    showToast(`✅ Producto "${nombre}" actualizado en Google Sheets.`, 'ok');
+  } catch (err) {
+    showToast('❌ Error al actualizar producto: ' + err.message, 'err');
+  } finally {
+    setLoading(false);
+  }
+}
+
+/* ============================================================================
+   4. FIADO (CLIENTES Y ABONOS)
+   ============================================================================ */
+function switchFiadoTab(tab) {
+  ['deudas', 'nuevo'].forEach(t => {
+    document.getElementById('fiado-' + t).classList.toggle('hidden', t !== tab);
+    document.getElementById('tabFiado-' + t).classList.toggle('active', t === tab);
+  });
+}
+
+async function saveNewClient() {
+  if (!DB.connected) return showToast('⚠️ Conecta primero tu Google Sheet.', 'err');
+  const nombre = document.getElementById('cliName').value.trim();
+  const tel = document.getElementById('cliPhone').value.trim();
+  const notas = document.getElementById('cliNotes').value.trim();
+  if (!nombre) return showToast('⚠️ Escribe el nombre del cliente.', 'warn');
+
+  setLoading(true);
+  try {
+    const newId = nextId('C', DB.clientes, 3);
+    await appendRowToSheet('Clientes', [newId, nombre, tel, notas, 'Si']);
+    document.getElementById('cliName').value = '';
+    document.getElementById('cliPhone').value = '';
+    document.getElementById('cliNotes').value = '';
+    await syncAllData(false);
+    switchFiadoTab('deudas');
+    showToast(`✅ Cliente "${nombre}" guardado en Google Sheets.`, 'ok');
+  } catch (err) {
+    showToast('❌ Error al guardar cliente: ' + err.message, 'err');
+  } finally {
+    setLoading(false);
+  }
+}
+
+function renderFiadosList() {
+  const listEl = document.getElementById('fiadoClientsList');
+  let totalPorCobrar = 0;
+
+  const clientCards = DB.clientes.map(c => {
+    const ventasCli = DB.ventas.filter(v => v.idCliente === c.id && v.estado === 'Confirmada');
+    const deuda = ventasCli.reduce((acc, v) => acc + getSalePendingBalance(v), 0);
+    totalPorCobrar += deuda;
+    return { ...c, deuda };
+  }).sort((a, b) => b.deuda - a.deuda);
+
+  document.getElementById('fiadoTotalBanner').textContent = formatMoney(totalPorCobrar);
+
+  if (clientCards.length === 0) {
+    listEl.innerHTML = `<div class="card"><p style="color:var(--text-muted); margin:0;">Aún no tienes clientes registrados.</p></div>`;
+    return;
+  }
+
+  listEl.innerHTML = clientCards.map(c => `
+    <div class="prod-item">
+      <div class="prod-info">
+        <div class="prod-name">👤 ${escapeHtml(c.nombre)}</div>
+        <div class="prod-meta">
+          <span>${c.deuda > 0
+            ? `<span class="badge badge-amber">Debe: ${formatMoney(c.deuda)}</span>`
+            : `<span class="badge badge-green">Al corriente ($0)</span>`}</span>
+          ${c.telefono ? `<span>📞 ${escapeHtml(c.telefono)}</span>` : ''}
+        </div>
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="openClientDetail('${c.id}')">💵 Ver / Abonar</button>
+    </div>
+  `).join('');
+}
+
+function openClientDetail(clientId) {
+  currentClientModalId = clientId;
+  const cli = DB.clientes.find(c => c.id === clientId);
+  if (!cli) return;
+
+  document.getElementById('modalClientName').textContent = '👤 ' + cli.nombre;
+  const ventasCli = DB.ventas.filter(v => v.idCliente === clientId && v.estado === 'Confirmada');
+  let deudaTotal = 0;
+  const pendientesOpts = [];
+
+  ventasCli.forEach(v => {
+    const saldo = getSalePendingBalance(v);
+    deudaTotal += saldo;
+    if (saldo > 0) {
+      pendientesOpts.push(`<option value="${v.id}">Nota ${v.id} (${v.fechaHora.slice(0,10)}) — Debe: ${formatMoney(saldo)}</option>`);
+    }
+  });
+
+  document.getElementById('modalClientDebt').textContent = formatMoney(deudaTotal);
+  const sel = document.getElementById('abonoSaleSelect');
+  sel.innerHTML = pendientesOpts.length > 0 ? pendientesOpts.join('') : `<option value="">Sin notas pendientes</option>`;
+
+  const histEl = document.getElementById('modalClientHistory');
+  const abonosCli = DB.abonos.filter(a => a.idCliente === clientId);
+
+  let html = ventasCli.length === 0
+    ? `<p style="color:var(--text-muted);">Este cliente aún no tiene compras fiadas.</p>`
+    : ventasCli.map(v => {
+        const saldo = getSalePendingBalance(v);
+        const items = DB.detalleVentas.filter(d => d.idVenta === v.id).map(d => `${d.cantidad}x ${d.nombreProducto}`).join(', ');
+        return `
+          <div style="border:1px solid #D1D5DB; border-radius:12px; padding:10px; margin-bottom:8px;">
+            <div style="display:flex; justify-content:space-between;">
+              <strong>Nota ${v.id} (${v.fechaHora})</strong>
+              <span class="badge ${saldo > 0 ? 'badge-amber' : 'badge-green'}">${saldo > 0 ? 'Saldo: ' + formatMoney(saldo) : 'Pagada'}</span>
+            </div>
+            <div style="font-size:15px; color:var(--text-muted); margin-top:4px;">
+              Total: ${formatMoney(v.total)} | Pago inicial: ${formatMoney(v.pagoInicial)}<br/>
+              Artículos: ${escapeHtml(items || 'Ver detalle')}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+  if (abonosCli.length > 0) {
+    html += `<h4 style="margin:12px 0 6px;">Abonos registrados:</h4>` + abonosCli.map(a => `
+      <div style="background:#F0FDF4; border:1px solid #86EFAC; border-radius:10px; padding:8px 12px; margin-bottom:6px; font-size:15px;">
+        ✅ <strong>${formatMoney(a.importe)}</strong> (${a.metodoPago}) — ${a.fechaHora} (Nota ${a.idVenta})
+      </div>
+    `).join('');
+  }
+
+  histEl.innerHTML = html;
+  openModal('clientDetailModal');
+}
+
+async function registerAbono() {
+  if (!DB.connected) return showToast('⚠️ Conecta primero tu Google Sheet.', 'err');
+  const idVenta = document.getElementById('abonoSaleSelect').value;
+  const importe = toNum(document.getElementById('abonoAmount').value);
+  const metodo = document.getElementById('abonoMethod').value;
+  const notas = document.getElementById('abonoNotes').value.trim();
+
+  if (!idVenta) return showToast('⚠️ No hay notas pendientes por abonar.', 'warn');
+  if (importe <= 0) return showToast('⚠️ Escribe una cantidad mayor a $0.', 'warn');
+
+  const venta = DB.ventas.find(v => v.id === idVenta);
+  const saldoActual = venta ? getSalePendingBalance(venta) : importe;
+  if (importe > saldoActual + 0.01) {
+    return showToast(`⚠️ El abono (${formatMoney(importe)}) supera el saldo (${formatMoney(saldoActual)}).`, 'warn');
+  }
+
+  setLoading(true);
+  try {
+    const fecha = nowFormatted();
+    const idAbono = nextId('A', DB.abonos, 4);
+    await appendRowToSheet('Abonos', [idAbono, idVenta, currentClientModalId, fecha, importe, metodo, notas]);
+
+    if (metodo === 'Efectivo') {
+      const idCaja = nextId('MC', DB.caja, 4);
+      await appendRowToSheet('Caja', [idCaja, fecha, 'Entrada', `Abono fiado ${idAbono} (${idVenta})`, importe, 'Efectivo', idAbono, notas]);
+    }
+
+    document.getElementById('abonoAmount').value = '';
+    document.getElementById('abonoNotes').value = '';
+    await syncAllData(false);
+    openClientDetail(currentClientModalId);
+    showToast(`✅ Abono de ${formatMoney(importe)} guardado en Google Sheets.`, 'ok');
+  } catch (err) {
+    showToast('❌ Error al registrar abono: ' + err.message, 'err');
+  } finally {
+    setLoading(false);
+  }
+}
+
+/* ============================================================================
+   5. DINERO (CAJA Y GASTOS)
+   ============================================================================ */
+function switchDineroTab(tab) {
+  ['gasto', 'mov', 'hist'].forEach(t => {
+    document.getElementById('dinero-' + t).classList.toggle('hidden', t !== tab);
+    document.getElementById('tabDinero-' + t).classList.toggle('active', t === tab);
+  });
+}
+
+function renderDineroView() {
+  const cash = getCashBalance();
+  document.getElementById('dineroCajaVal').textContent = formatMoney(cash.saldo);
+  document.getElementById('dineroEntradasVal').textContent = formatMoney(cash.entradas);
+  document.getElementById('dineroSalidasVal').textContent = formatMoney(cash.salidas);
+
+  const histEl = document.getElementById('cajaHistoryList');
+  if (!histEl) return;
+  const recent = [...DB.caja].reverse().slice(0, 25);
+
+  histEl.innerHTML = recent.length === 0
+    ? `<p style="color:var(--text-muted);">Aún no hay movimientos registrados en Caja.</p>`
+    : recent.map(c => {
+        const isIn = c.tipo === 'Entrada';
+        return `
+          <div class="prod-item">
+            <div class="prod-info">
+              <div class="prod-name">${isIn ? '⬆️' : '⬇️'} ${escapeHtml(c.concepto)}</div>
+              <div class="prod-meta"><span>${escapeHtml(c.fechaHora)}</span><span>${escapeHtml(c.metodo)}</span></div>
+            </div>
+            <strong style="font-size:19px; color:${isIn ? 'var(--green)' : 'var(--red)'};">
+              ${isIn ? '+' : '-'}${formatMoney(c.importe)}
+            </strong>
+          </div>
+        `;
+      }).join('');
+}
+
+async function saveExpense() {
+  if (!DB.connected) return showToast('⚠️ Conecta primero tu Google Sheet.', 'err');
+  const concepto = document.getElementById('gastoConcepto').value.trim();
+  const categoria = document.getElementById('gastoCategoria').value;
+  const importe = toNum(document.getElementById('gastoImporte').value);
+  const metodo = document.getElementById('gastoMetodo').value;
+  const notas = document.getElementById('gastoNotas').value.trim();
+
+  if (!concepto || importe <= 0) return showToast('⚠️ Escribe concepto y monto mayor a $0.', 'warn');
+
+  setLoading(true);
+  try {
+    const fecha = nowFormatted();
+    const idGasto = nextId('G', DB.gastos, 4);
+    await appendRowToSheet('Gastos', [idGasto, fecha, concepto, categoria, importe, metodo, notas]);
+
+    if (metodo === 'Efectivo') {
+      const idCaja = nextId('MC', DB.caja, 4);
+      await appendRowToSheet('Caja', [idCaja, fecha, 'Salida', `Gasto: ${concepto}`, importe, 'Efectivo', idGasto, notas]);
+    }
+
+    document.getElementById('gastoConcepto').value = '';
+    document.getElementById('gastoImporte').value = '';
+    document.getElementById('gastoNotas').value = '';
+    await syncAllData(false);
+    showToast(`✅ Gasto de ${formatMoney(importe)} guardado en Google Sheets.`, 'ok');
+  } catch (err) {
+    showToast('❌ Error al guardar gasto: ' + err.message, 'err');
+  } finally {
+    setLoading(false);
+  }
+}
+
+async function saveManualCash() {
+  if (!DB.connected) return showToast('⚠️ Conecta primero tu Google Sheet.', 'err');
+  const tipo = document.getElementById('cajaTipo').value;
+  const concepto = document.getElementById('cajaConcepto').value.trim();
+  const importe = toNum(document.getElementById('cajaImporte').value);
+  const notas = document.getElementById('cajaNotas').value.trim();
+
+  if (!concepto || importe <= 0) return showToast('⚠️ Escribe concepto y monto mayor a $0.', 'warn');
+
+  setLoading(true);
+  try {
+    const idCaja = nextId('MC', DB.caja, 4);
+    await appendRowToSheet('Caja', [idCaja, nowFormatted(), tipo, concepto, importe, 'Efectivo', '', notas]);
+    document.getElementById('cajaConcepto').value = '';
+    document.getElementById('cajaImporte').value = '';
+    document.getElementById('cajaNotas').value = '';
+    await syncAllData(false);
+    showToast(`✅ Movimiento de caja guardado en Google Sheets.`, 'ok');
+  } catch (err) {
+    showToast('❌ Error al guardar en Caja: ' + err.message, 'err');
+  } finally {
+    setLoading(false);
+  }
+}
+
+/* ============================================================================
+   6. RESUMEN Y REPORTES
+   ============================================================================ */
+function renderResumenView() {
+  const today = todayPrefix();
+  const ventasConfirmadas = DB.ventas.filter(v => v.estado === 'Confirmada');
+  const ventasHoyIds = new Set(ventasConfirmadas.filter(v => v.fechaHora.startsWith(today)).map(v => v.id));
+
+  const ventasHoy = ventasConfirmadas.filter(v => v.fechaHora.startsWith(today)).reduce((acc, v) => acc + v.total, 0);
+  const gananciaHoy = DB.detalleVentas
+    .filter(d => ventasHoyIds.has(d.idVenta))
+    .reduce((acc, d) => acc + (d.cantidad * (d.precioUnitario - d.costoUnitario)), 0);
+
+  const ventasTotal = ventasConfirmadas.reduce((acc, v) => acc + v.total, 0);
+  const allConfirmIds = new Set(ventasConfirmadas.map(v => v.id));
+  const gananciaTotal = DB.detalleVentas
+    .filter(d => allConfirmIds.has(d.idVenta))
+    .reduce((acc, d) => acc + (d.cantidad * (d.precioUnitario - d.costoUnitario)), 0);
+
+  const porCobrar = ventasConfirmadas.reduce((acc, v) => acc + getSalePendingBalance(v), 0);
+  const gastosTotal = DB.gastos.reduce((acc, g) => acc + g.importe, 0);
+  const valorInv = DB.productos
+    .filter(p => p.activo.toLowerCase() !== 'no')
+    .reduce((acc, p) => acc + getProductStats(p).valorInventario, 0);
+
+  document.getElementById('repVentasHoy').textContent = formatMoney(ventasHoy);
+  document.getElementById('repGananciaHoy').textContent = formatMoney(gananciaHoy);
+  document.getElementById('repVentasTotal').textContent = formatMoney(ventasTotal);
+  document.getElementById('repGananciaTotal').textContent = formatMoney(gananciaTotal);
+  document.getElementById('repPorCobrar').textContent = formatMoney(porCobrar);
+  document.getElementById('repGastosTotal').textContent = formatMoney(gastosTotal);
+  document.getElementById('repValorInv').textContent = formatMoney(valorInv);
+
+  const topList = DB.productos
+    .map(p => ({ nombre: p.nombre, vendidos: getProductStats(p).vendidos }))
+    .filter(x => x.vendidos > 0)
+    .sort((a, b) => b.vendidos - a.vendidos)
+    .slice(0, 5);
+
+  document.getElementById('repTopProducts').innerHTML = topList.length === 0
+    ? `<p style="color:var(--text-muted); margin:0;">Aún no hay ventas registradas.</p>`
+    : topList.map((t, i) => `
+      <div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #E5E7EB;">
+        <span><strong>#${i + 1}</strong> ${escapeHtml(t.nombre)}</span>
+        <span class="badge badge-green">${t.vendidos} vendidos</span>
+      </div>
+    `).join('');
+
+  const recentSales = [...ventasConfirmadas].reverse().slice(0, 8);
+  document.getElementById('repRecentSales').innerHTML = recentSales.length === 0
+    ? `<p style="color:var(--text-muted); margin:0;">Aún no hay ventas registradas.</p>`
+    : recentSales.map(v => `
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid #E5E7EB;">
+        <div>
+          <strong>${v.id}</strong> — ${escapeHtml(v.tipoPago)}<br/>
+          <small style="color:var(--text-muted);">${escapeHtml(v.fechaHora)}</small>
+        </div>
+        <strong style="font-size:19px; color:var(--green);">${formatMoney(v.total)}</strong>
+      </div>
+    `).join('');
+}
+
+/* ============================================================================
+   UTILIDADES
+   ============================================================================ */
+function openSetupModal() { openModal('setupModal'); }
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function setLoading(flag) {
+  document.getElementById('loadingBar').style.display = flag ? 'block' : 'none';
+}
+
+function updateConnBadge(type, text) {
+  const el = document.getElementById('connStatus');
+  el.className = 'status-pill ' + type;
+  el.textContent = text;
+}
+
+function showToast(msg, type = 'info') {
+  const el = document.getElementById('globalToast');
+  el.className = 'alert-box alert-' + type;
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => el.classList.add('hidden'), 6500);
+}
+
+function copyOrigin() {
+  const txt = document.getElementById('originDisplay').textContent;
+  navigator.clipboard.writeText(txt).then(() => alert('Origen copiado: ' + txt));
+}
+
+function toNum(v) {
+  const n = parseFloat(v);
+  return isNaN(n) ? 0 : n;
+}
+
+function formatMoney(n) {
+  return '$' + Number(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+</script>
+</body>
+</html>
